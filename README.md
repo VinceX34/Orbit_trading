@@ -13,6 +13,15 @@ npm run dev
 
 The app listens on http://127.0.0.1:3000. The desk asks for `DESK_PASSWORD` before it opens.
 
+### Orbit op je iPhone
+
+1. Open de HTTPS-versie van Orbit in Safari. Je kunt dit ook vanaf het inlogscherm doen.
+2. Tik op **Deel** (in sommige Safari-indelingen staat **Deel** onder **Meer**), scrol omlaag en tik op **Zet op beginscherm**. Ontbreekt de optie? Ga naar **Wijzig taken** en voeg deze toe.
+3. Schakel **Open als webapp** in als je die optie ziet en tik op **Voeg toe**.
+4. Open **Orbit** vanaf je beginscherm en ontgrendel de desk als daarom wordt gevraagd.
+
+Orbit is een webapp, geen App Store-app. Je hebt een internetverbinding nodig om saldi en orders te zien of iets aan een flow te wijzigen.
+
 The desk is split by exchange. A flow is one n8n workflow linked to one exchange, and each flow has its own on/off switch. The link is chosen on the flow and stored with the desk. Orbit starts on Kraken, and changing the link does not change the Orbit order path. Orbit on Kraken is the first. Another broker is another exchange with its own flow. Dashboard, open positions, analysis and the trade log are separate pages. Each round is an analysis id (`A-001`). Each fill is a trade number, linked to the round that opened it and the round that closed it. The desk follows your system theme by default. Choose Light or Dark in the header or Settings to keep that theme in the current browser.
 
 `.env.local` holds the workflow id, that password, and `DATABASE_URL` from the Neon connection on Vercel. Fill in `N8N_API_KEY`. Create the key in n8n under Settings, API. Scopes: `workflow:read`, `workflow:create`, `workflow:update`, `workflow:activate`, `execution:list`, `execution:read`, `execution:reveal`, `dataTable:list`.

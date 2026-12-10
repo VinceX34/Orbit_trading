@@ -2,6 +2,11 @@
 @import "./desk.css";
 
 :root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --app-min-height: calc(100svh - var(--safe-top) - var(--safe-bottom));
   --bg: #f6f7fb;
   --elev: #fff;
   --sunken: #f0eff7;
@@ -58,6 +63,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--orbit-sans), "Segoe UI", sans-serif;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
 
 ::selection {

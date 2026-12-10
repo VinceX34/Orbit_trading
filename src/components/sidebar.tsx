@@ -24,7 +24,7 @@ function active(pathname: string, href: string): boolean {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { state, refresh, refreshing, busyFlow } = useDesk();
+  const { state, refresh, refreshing, busyFlow, connectionError } = useDesk();
   const current = links.find((link) => active(pathname, link.href));
 
   return (
@@ -81,7 +81,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {pathname !== "/agents" && state && !state.configured ? (
             <p className="desk-message"><Icon name="alert" size={18} />Missing in .env.local: {state.missing.join(", ")}.</p>
           ) : null}
-          {children}
+          {pathname !== "/agents" && connectionError ? (
+            <p role="status" className="desk-message"><Icon name="alert" size={18} />{connectionError}</p>
+          ) : children}
         </main>
       </div>
     </div>
