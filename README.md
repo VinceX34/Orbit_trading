@@ -15,7 +15,7 @@ The app listens on http://127.0.0.1:3000. The desk asks for `DESK_PASSWORD` befo
 
 The desk is split by exchange. A flow is one n8n workflow linked to one exchange, and each flow has its own on/off switch. The link is chosen on the flow and stored with the desk. Orbit starts on Kraken, and changing the link does not change the Orbit order path. Orbit on Kraken is the first. Another broker is another exchange with its own flow. Dashboard, open positions, analysis and the trade log are separate pages. Each round is an analysis id (`A-001`). Each fill is a trade number, linked to the round that opened it and the round that closed it. Light, dark and system live under Settings, in this browser.
 
-`.env.local` holds the workflow id, that password, and `DATABASE_URL` from the Neon connection on Vercel. Fill in `N8N_API_KEY`. Create the key in n8n under Settings, API. Scopes: `workflow:read`, `workflow:update`, `workflow:activate`, `execution:list`, `execution:read`, `execution:reveal`.
+`.env.local` holds the workflow id, that password, and `DATABASE_URL` from the Neon connection on Vercel. Fill in `N8N_API_KEY`. Create the key in n8n under Settings, API. Scopes: `workflow:read`, `workflow:create`, `workflow:update`, `workflow:activate`, `execution:list`, `execution:read`, `execution:reveal`, `dataTable:list`.
 
 ## What you still connect
 
@@ -26,6 +26,10 @@ The **Orbit** node uses the credential **OpenAi account**, model `gpt-5.6-luna`.
 The Kraken key and secret live in the n8n data table `orbit_kraken`. Permissions on that key: Query Funds, Query Open Orders & Trades, Query Closed Orders & Trades, Create & Modify Orders, Cancel/Close Orders. No Withdraw. Shorts run on Kraken margin with the same key, so margin trading must be enabled on the account. The desk reads Kraken wealth from the last Orbit round (free USDC plus Orbit's own positions), not from a second copy of that key.
 
 Bitvavo and OKX balances are read-only. Put `BITVAVO_API_KEY` and `BITVAVO_API_SECRET` in the environment for a key that can view the balance and cannot withdraw or trade. Put `OKX_API_KEY`, `OKX_API_SECRET` and `OKX_API_PASSPHRASE` in the environment for a key that can read the account and cannot withdraw or trade. The dashboard totals those accounts with Kraken in EUR and USDC. A missing key leaves that exchange out of the total and leaves the rest of the desk usable.
+
+TradingView alerts go to n8n, not to this app. The Flows page shows the webhook URL. Put `TRADINGVIEW_WEBHOOK_TOKEN` in the environment and the same value in the alert message. The desk creates the TradingView workflow and can store its id; `TRADINGVIEW_WORKFLOW_ID` is optional if you want to pin one. Turn that flow on, and link it to the exchange that should receive the order. Settings holds the open percent of total wealth and the close percent of the coin, per exchange. A sell in the message can set `closePct` to override that close for one alert. Shorts stay on Orbit.
+
+The order keys stay in n8n data tables, one row each, with trade permission and no withdraw. `orbit_kraken` already has `krakenApiKey` and `krakenApiSecret`. Add `orbit_bitvavo` with `bitvavoApiKey` and `bitvavoApiSecret`, and `orbit_okx` with `okxApiKey`, `okxApiSecret` and `okxApiPassphrase`. Those tables are not the read-only keys above.
 
 Without the keys Orbit only reads the public prices and writes wait. No order goes out.
 

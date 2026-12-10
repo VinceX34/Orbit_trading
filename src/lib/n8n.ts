@@ -1,9 +1,12 @@
+import { syncAlertWorkflow } from "./alert-sync";
+import { alertWebhookUrl } from "./alert-workflow";
 import { assignTradeNumbers, deriveDesk } from "./book";
 import { applyPositionLimit, parsePositionLimit, readPositionLimit } from "./flow-limit";
+import { alertDefaults, parsePercent } from "./percents";
 import { loadWealth } from "./accounts";
 import { defaultFlow, exchangeById, exchanges, flowById, flows, parseExchangeId, type TradeFlow } from "./flows";
 import { emptyWealth } from "./wealth";
-import { assignAnalysisNumbers, databaseUrl, flowExchange, flowLimit, listDecisions, listTrades, saveDecision, saveFlowExchange, saveFlowLimit, saveTrades } from "./store";
+import { assignAnalysisNumbers, databaseUrl, exchangePercents, flowExchange, flowLimit, listDecisions, listTrades, saveDecision, saveExchangePercents, saveFlowExchange, saveFlowLimit, saveTrades } from "./store";
 import type { CoinLane, Decision, DeskState, FlowState, StaticBook, StaticHistory, StaticPending, StaticPosition } from "./types";
 
 type ExecutionRow = {
@@ -231,7 +234,7 @@ function publishedFrom(workflow: Record<string, unknown>): boolean {
 }
 
 function blank(): DeskState {
-  const { missing } = config();
+  const { missing, baseUrl } = config();
   const flowCards: FlowState[] = flows.map((flow) => {
     const exchange = exchangeById(flow.exchangeId);
     return {
@@ -240,11 +243,16 @@ function blank(): DeskState {
       exchangeId: flow.exchangeId,
       exchangeName: exchange?.name || flow.exchangeId,
       quote: exchange?.quote || "USDC",
+      kind: flow.kind,
       engine: flow.engine,
       summary: flow.summary,
       workflowId: (process.env[flow.workflowIdEnv] || "").trim() || null,
       published: null,
       maxPositions: flow.maxPositions,
+      openPct: alertDefaults.openPct,
+      closePct: alertDefaults.closePct,
+      webhookUrl: flow.kind === "alert" ? alertWebhookUrl(baseUrl) : null,
+      webhookTokenSet: flow.kind === "alert" && Boolean((process.env.TRADINGVIEW_WEBHOOK_TOKEN || "").trim()),
       equityQuote: null,
       dayPnlPct: null,
       asOf: null,
@@ -254,7 +262,7 @@ function blank(): DeskState {
     configured: missing.length === 0,
     missing,
     error: null,
-    exchanges: exchanges.map((exchange) => ({ id: exchange.id, name: exchange.name, quote: exchange.quote })),
+    exchanges: exchanges.map((exchange) => ({ id: exchange.id, name: exchange.name, quote: exchange.quote, openPct: alertDefaults.openPct, closePct: alertDefaults.closePct })),
     wealth: emptyWealth(),
     flows: flowCards,
     equityQuote: null,
@@ -272,6 +280,7 @@ export async function loadDesk(): Promise<DeskState> {
   const books = new Map<string, StaticBook | null>();
   if (state.configured) {
     for (const flow of flows) {
+      if (flow.kind !== "orbit") continue;
       const workflowId = process.env[flow.workflowIdEnv] || "";
       try {
         const workflowResponse = await n8n(`/workflows/${workflowId}`);
@@ -355,6 +364,37 @@ export async function loadDesk(): Promise<DeskState> {
       state.error = state.error || (error instanceof Error ? error.message : "Could not read the flow exchange.");
     }
   }
+  if (databaseUrl()) {
+    try {
+      for (const exchange of state.exchanges) {
+        const percents = await exchangePercents(exchange.id);
+        exchange.openPct = percents.openPct;
+        exchange.closePct = percents.closePct;
+      }
+    } catch (error) {
+      state.error = state.error || (error instanceof Error ? error.message : "Could not read the alert percents.");
+    }
+  }
+  for (const card of state.flows) {
+    const exchange = state.exchanges.find((item) => item.id === card.exchangeId);
+    if (!exchange) continue;
+    card.openPct = exchange.openPct;
+    card.closePct = exchange.closePct;
+  }
+  if (state.configured) {
+    try {
+      const synced = await syncAlertWorkflow();
+      const card = state.flows.find((item) => item.kind === "alert");
+      if (card) {
+        card.workflowId = synced.workflowId || card.workflowId;
+        if (synced.published !== null) card.published = synced.published;
+      }
+      if (synced.error) state.error = state.error || synced.error;
+      if (synced.notice) state.notice = synced.notice;
+    } catch (error) {
+      state.error = state.error || (error instanceof Error ? error.message : "Could not update the TradingView flow.");
+    }
+  }
   return state;
 }
 
@@ -402,9 +442,9 @@ async function alignLimit(flow: TradeFlow, workflow: Record<string, unknown>, ca
 export async function setFlowLimit(flowId: string, raw: unknown): Promise<DeskState> {
   const flow = flowById(flowId);
   const maxPositions = parsePositionLimit(raw);
-  if (!flow || maxPositions === null) {
+  if (!flow || flow.kind === "alert" || maxPositions === null) {
     const state = await loadDesk();
-    state.error = !flow ? "Unknown flow." : "Open positions must be a whole number from 1 to 5.";
+    state.error = !flow ? "Unknown flow." : flow.kind === "alert" ? "This flow has no position limit." : "Open positions must be a whole number from 1 to 5.";
     return state;
   }
   const { missing } = config();
@@ -450,6 +490,25 @@ export async function setFlowExchange(flowId: string, raw: unknown): Promise<Des
   return loadDesk();
 }
 
+export async function setAlertPercents(exchangeId: unknown, openRaw: unknown, closeRaw: unknown): Promise<DeskState> {
+  const exchange = parseExchangeId(exchangeId);
+  const openPct = parsePercent(openRaw);
+  const closePct = parsePercent(closeRaw);
+  if (!exchange || openPct === null || closePct === null) {
+    const state = await loadDesk();
+    state.error = "Open and close percents are whole numbers from 1 to 100.";
+    return state;
+  }
+  const { missing } = config();
+  if (missing.length) {
+    const state = await loadDesk();
+    state.error = "Fill in the missing values in .env.local first.";
+    return state;
+  }
+  await saveExchangePercents(exchange, openPct, closePct);
+  return loadDesk();
+}
+
 export async function setFlowPublished(flowId: string, active: boolean): Promise<DeskState> {
   const flow = flowById(flowId);
   const { missing } = config();
@@ -464,7 +523,16 @@ export async function setFlowPublished(flowId: string, active: boolean): Promise
     return state;
   }
 
-  const workflowId = process.env[flow.workflowIdEnv] || "";
+  let workflowId = process.env[flow.workflowIdEnv] || "";
+  if (flow.kind === "alert") {
+    const synced = await syncAlertWorkflow();
+    if (!synced.workflowId) {
+      const state = await loadDesk();
+      state.error = synced.error || "The TradingView flow is not in n8n yet.";
+      return state;
+    }
+    workflowId = synced.workflowId;
+  }
   const path = active ? "publish" : "unpublish";
   let response = await n8n(`/workflows/${workflowId}/${path}`, { method: "POST", body: "{}" });
   if (response.status === 404 || response.status === 405) {
@@ -482,10 +550,10 @@ export async function setFlowPublished(flowId: string, active: boolean): Promise
 export async function runFlow(flowId: string): Promise<DeskState> {
   const flow = flowById(flowId);
   const { baseUrl, missing } = config();
-  const token = flow ? process.env[flow.tokenEnv] || "" : "";
-  if (!flow || missing.length || !token) {
+  const token = flow && flow.kind === "orbit" ? process.env[flow.tokenEnv] || "" : "";
+  if (!flow || flow.kind === "alert" || missing.length || !token) {
     const state = await loadDesk();
-    state.error = !flow ? "Unknown flow." : token ? "Fill in the missing values in .env.local first." : `${flow.tokenEnv} is missing.`;
+    state.error = !flow ? "Unknown flow." : flow.kind === "alert" ? "TradingView starts this flow." : token ? "Fill in the missing values in .env.local first." : `${flow.tokenEnv} is missing.`;
     return state;
   }
 

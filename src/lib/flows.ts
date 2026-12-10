@@ -8,10 +8,11 @@ export type TradeFlow = {
   id: string;
   name: string;
   exchangeId: string;
+  kind: "orbit" | "alert";
   engine: "n8n";
-  workflowIdEnv: "N8N_WORKFLOW_ID";
+  workflowIdEnv: "N8N_WORKFLOW_ID" | "TRADINGVIEW_WORKFLOW_ID";
   webhookPath: string;
-  tokenEnv: "ORBIT_RUN_TOKEN";
+  tokenEnv: "ORBIT_RUN_TOKEN" | "TRADINGVIEW_WEBHOOK_TOKEN";
   summary: string;
   maxPositions: number;
 };
@@ -27,11 +28,24 @@ export const flows: TradeFlow[] = [
     id: "orbit-kraken",
     name: "Orbit",
     exchangeId: "kraken",
+    kind: "orbit",
     engine: "n8n",
     workflowIdEnv: "N8N_WORKFLOW_ID",
     webhookPath: "orbit-run-now",
     tokenEnv: "ORBIT_RUN_TOKEN",
     summary: "Hourly book review and hunt on ten USDC pairs.",
+    maxPositions: 3,
+  },
+  {
+    id: "tradingview",
+    name: "TradingView",
+    exchangeId: "bitvavo",
+    kind: "alert",
+    engine: "n8n",
+    workflowIdEnv: "TRADINGVIEW_WORKFLOW_ID",
+    webhookPath: "tradingview-alert",
+    tokenEnv: "TRADINGVIEW_WEBHOOK_TOKEN",
+    summary: "TradingView alerts. A buy spends the open percent of total wealth. A sell closes the close percent of that coin.",
     maxPositions: 3,
   },
 ];

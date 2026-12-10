@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { defaultFlow, parseExchangeId } from "./flows";
 import { parsePositionLimit } from "./flow-limit";
+import { alertDefaults, parsePercent } from "./percents";
 import type { CoinLane, Decision, OrderFill, Trade } from "./types";
 
 type Sql = ReturnType<typeof neon>;
@@ -65,6 +66,14 @@ async function ready(): Promise<void> {
         )`,
       );
       await sql.query(`ALTER TABLE flow_settings ADD COLUMN IF NOT EXISTS exchange_id TEXT`);
+      await sql.query(`ALTER TABLE flow_settings ADD COLUMN IF NOT EXISTS workflow_id TEXT`);
+      await sql.query(
+        `CREATE TABLE IF NOT EXISTS exchange_settings (
+          exchange_id TEXT PRIMARY KEY,
+          open_pct INTEGER NOT NULL,
+          close_pct INTEGER NOT NULL
+        )`,
+      );
       await sql.query(
         `CREATE TABLE IF NOT EXISTS trades (
           id TEXT PRIMARY KEY,
@@ -289,6 +298,18 @@ async function ensureFlowSettings(): Promise<void> {
     )`,
   );
   await client().query(`ALTER TABLE flow_settings ADD COLUMN IF NOT EXISTS exchange_id TEXT`);
+  await client().query(`ALTER TABLE flow_settings ADD COLUMN IF NOT EXISTS workflow_id TEXT`);
+}
+
+async function ensureExchangeSettings(): Promise<void> {
+  await ready();
+  await client().query(
+    `CREATE TABLE IF NOT EXISTS exchange_settings (
+      exchange_id TEXT PRIMARY KEY,
+      open_pct INTEGER NOT NULL,
+      close_pct INTEGER NOT NULL
+    )`,
+  );
 }
 
 export async function flowLimit(flowId: string, fallback: number): Promise<number> {
@@ -337,6 +358,49 @@ export async function saveFlowExchange(flowId: string, exchangeId: string, maxPo
     `INSERT INTO flow_settings (flow_id, max_positions, exchange_id) VALUES ($1, $2, $3)
      ON CONFLICT (flow_id) DO UPDATE SET exchange_id = excluded.exchange_id`,
     [flowId, maxPositions, exchangeId],
+  );
+}
+
+export async function flowWorkflowId(flowId: string): Promise<string | null> {
+  if (!databaseUrl()) return null;
+  await ensureFlowSettings();
+  const existing = rowsOf(await client().query(`SELECT workflow_id FROM flow_settings WHERE flow_id = $1`, [flowId]))[0];
+  const value = existing?.workflow_id ? String(existing.workflow_id).trim() : "";
+  return value || null;
+}
+
+export async function saveFlowWorkflowId(flowId: string, workflowId: string, maxPositions: number): Promise<void> {
+  if (!databaseUrl()) return;
+  await ensureFlowSettings();
+  await client().query(
+    `INSERT INTO flow_settings (flow_id, max_positions, workflow_id) VALUES ($1, $2, $3)
+     ON CONFLICT (flow_id) DO UPDATE SET workflow_id = excluded.workflow_id`,
+    [flowId, maxPositions, workflowId],
+  );
+}
+
+export async function exchangePercents(exchangeId: string): Promise<{ openPct: number; closePct: number }> {
+  if (!databaseUrl()) return alertDefaults;
+  await ensureExchangeSettings();
+  const existing = rowsOf(await client().query(`SELECT open_pct, close_pct FROM exchange_settings WHERE exchange_id = $1`, [exchangeId]))[0];
+  const openPct = parsePercent(existing?.open_pct);
+  const closePct = parsePercent(existing?.close_pct);
+  if (openPct !== null && closePct !== null) return { openPct, closePct };
+  await client().query(
+    `INSERT INTO exchange_settings (exchange_id, open_pct, close_pct) VALUES ($1, $2, $3)
+     ON CONFLICT (exchange_id) DO NOTHING`,
+    [exchangeId, alertDefaults.openPct, alertDefaults.closePct],
+  );
+  return alertDefaults;
+}
+
+export async function saveExchangePercents(exchangeId: string, openPct: number, closePct: number): Promise<void> {
+  if (!databaseUrl()) return;
+  await ensureExchangeSettings();
+  await client().query(
+    `INSERT INTO exchange_settings (exchange_id, open_pct, close_pct) VALUES ($1, $2, $3)
+     ON CONFLICT (exchange_id) DO UPDATE SET open_pct = excluded.open_pct, close_pct = excluded.close_pct`,
+    [exchangeId, openPct, closePct],
   );
 }
 

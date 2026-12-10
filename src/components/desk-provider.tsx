@@ -11,6 +11,7 @@ type DeskApi = {
   runFlow: (flowId: string) => Promise<void>;
   setLimit: (flowId: string, maxPositions: number) => Promise<void>;
   setExchange: (flowId: string, exchangeId: string) => Promise<void>;
+  setPercents: (exchangeId: string, openPct: number, closePct: number) => Promise<void>;
 };
 
 const DeskContext = createContext<DeskApi | null>(null);
@@ -42,7 +43,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh, router]);
 
-  async function send(flowId: string, body: { active?: boolean; run?: boolean; maxPositions?: number; exchangeId?: string }) {
+  async function send(flowId: string, body: { active?: boolean; run?: boolean; maxPositions?: number; exchangeId?: string; alertExchangeId?: string; openPct?: number; closePct?: number }) {
     if (busyFlow) return;
     setBusyFlow(flowId);
     const response = await fetch("/api/desk", {
@@ -66,6 +67,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
     runFlow: (flowId) => send(flowId, { run: true }),
     setLimit: (flowId, maxPositions) => send(flowId, { maxPositions }),
     setExchange: (flowId, exchangeId) => send(flowId, { exchangeId }),
+    setPercents: (exchangeId, openPct, closePct) => send(`pct-${exchangeId}`, { alertExchangeId: exchangeId, openPct, closePct }),
   };
 
   return <DeskContext.Provider value={api}>{children}</DeskContext.Provider>;

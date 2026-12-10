@@ -5,8 +5,9 @@ import { useDesk } from "@/components/desk-provider";
 import { PageTitle, Switch } from "@/components/ui";
 import { positionLimit } from "@/lib/flow-limit";
 import { exchanges } from "@/lib/flows";
+import type { FlowState } from "@/lib/types";
 
-function ExchangeLink({ flowId, value, disabled }: { flowId: string; value: string; disabled: boolean }) {
+function ExchangeLink({ flowId, value, disabled, hint }: { flowId: string; value: string; disabled: boolean; hint: string }) {
   const { setExchange, busyFlow } = useDesk();
   const [draft, setDraft] = useState(value);
   const ready = draft !== value && exchanges.some((exchange) => exchange.id === draft);
@@ -37,8 +38,32 @@ function ExchangeLink({ flowId, value, disabled }: { flowId: string; value: stri
       <button type="submit" disabled={disabled || busyFlow === flowId || !ready} className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-sunken disabled:opacity-40">
         Save
       </button>
-      <span className="text-xs text-muted">Saved for this flow. Orbit orders stay on the Kraken workflow.</span>
+      <span className="text-xs text-muted">{hint}</span>
     </form>
+  );
+}
+
+function flowStatus(flow: FlowState, compact?: boolean): string {
+  if (flow.kind === "alert") {
+    const gate = flow.published === null ? "Not connected yet." : flow.published ? "On. TradingView can call the webhook." : "Off. TradingView cannot call the webhook.";
+    return compact ? `${gate} Linked to ${flow.exchangeName}. Open ${flow.openPct}% · close ${flow.closePct}%.` : gate;
+  }
+  const gate = flow.published === null ? "Not connected yet." : flow.published ? "On. The next hour runs." : "Off. The next hour does not run.";
+  return compact ? `${gate} Linked to ${flow.exchangeName}. At most ${flow.maxPositions} open.` : gate;
+}
+
+function AlertNote({ flow }: { flow: FlowState }) {
+  const message = '{"token":"<TRADINGVIEW_WEBHOOK_TOKEN>","symbol":"{{ticker}}","side":"{{strategy.order.action}}"}';
+  return (
+    <div className="mt-3 space-y-2 text-xs leading-5 text-muted">
+      <p>
+        Opens {flow.openPct}% of total wealth. Closes {flow.closePct}% of the coin. Change those on Settings. A sell can add <span className="font-mono">&quot;closePct&quot;: 50</span> to close half on that alert.
+      </p>
+      <p className="break-all font-mono text-text">{flow.webhookUrl}</p>
+      <p className="break-all font-mono">{message}</p>
+      {flow.webhookTokenSet ? null : <p>Add TRADINGVIEW_WEBHOOK_TOKEN in the environment. Put that same value in the message. It is not shown here.</p>}
+      <p>Turn this flow on, or TradingView cannot reach the webhook. Shorts stay on Orbit.</p>
+    </div>
   );
 }
 
@@ -107,19 +132,25 @@ export function FlowList({ compact }: { compact?: boolean }) {
                         {flow.name} <span className="font-normal text-muted">· {flow.engine}</span>
                       </p>
                       <p className="mt-1 text-sm leading-6 text-muted">{flow.summary}</p>
-                      <p className="mt-1 text-xs text-muted">
-                        {flow.published === null ? "Not connected yet." : on ? "On. The next hour runs." : "Off. The next hour does not run."}
-                        {compact ? ` Linked to ${flow.exchangeName}. At most ${flow.maxPositions} open.` : ""}
-                      </p>
+                      <p className="mt-1 text-xs text-muted">{flowStatus(flow, compact)}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-muted">{flow.published === null ? "Unknown" : on ? "On" : "Off"}</span>
                       <Switch on={on} disabled={!state.configured || busy || flow.published === null} label={`${flow.name} ${on ? "on" : "off"}`} onClick={() => void setFlow(flow.id, !on)} />
                     </div>
                   </div>
-                  {compact ? null : <ExchangeLink key={`${flow.id}-${flow.exchangeId}`} flowId={flow.id} value={flow.exchangeId} disabled={!state.configured || busy} />}
-                  {compact ? null : <OpenLimit key={`${flow.id}-${flow.maxPositions}`} flowId={flow.id} value={flow.maxPositions} disabled={!state.configured || busy} />}
                   {compact ? null : (
+                    <ExchangeLink
+                      key={`${flow.id}-${flow.exchangeId}`}
+                      flowId={flow.id}
+                      value={flow.exchangeId}
+                      disabled={!state.configured || busy}
+                      hint={flow.kind === "alert" ? "TradingView sends the order to this exchange." : "Saved for this flow. Orbit orders stay on the Kraken workflow."}
+                    />
+                  )}
+                  {compact || flow.kind === "alert" ? null : <OpenLimit key={`${flow.id}-${flow.maxPositions}`} flowId={flow.id} value={flow.maxPositions} disabled={!state.configured || busy} />}
+                  {compact || flow.kind !== "alert" ? null : <AlertNote flow={flow} />}
+                  {compact || flow.kind !== "orbit" ? null : (
                     <button
                       type="button"
                       disabled={!state.configured || busy}
@@ -144,7 +175,7 @@ export function FlowsPage() {
     <>
       <PageTitle
         title="Flows"
-        lede="A flow is an n8n workflow linked to one exchange. Pick the exchange on the flow. That choice does not change where Orbit already sends its orders. Each flow still has its own switch and its own open-position limit."
+        lede="A flow is an n8n workflow linked to one exchange. TradingView alerts use that link, and the open and close percents on Settings. Orbit keeps its own orders and its own position limit."
       />
       <FlowList />
     </>

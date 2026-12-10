@@ -170,11 +170,16 @@ export type FlowState = {
   exchangeId: string;
   exchangeName: string;
   quote: string;
+  kind: "orbit" | "alert";
   engine: "n8n";
   summary: string;
   workflowId: string | null;
   published: boolean | null;
   maxPositions: number;
+  openPct: number;
+  closePct: number;
+  webhookUrl: string | null;
+  webhookTokenSet: boolean;
   equityQuote: number | null;
   dayPnlPct: number | null;
   asOf: string | null;
@@ -184,6 +189,8 @@ export type ExchangeState = {
   id: string;
   name: string;
   quote: string;
+  openPct: number;
+  closePct: number;
 };
 
 export type Holding = {
