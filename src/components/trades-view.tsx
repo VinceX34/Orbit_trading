@@ -21,7 +21,7 @@ export function TradesPage() {
   const shown = state.trades.filter((trade) => status === "all" || trade.status === status);
   return (
     <>
-      <PageTitle title="Trade Log" eyebrow="Activity" lede="Review fills and follow their links to the analysis rounds that opened and closed them." />
+      <PageTitle title="Trade Log" eyebrow="Activity" />
       <Panel title="Trade history" icon="trades">
         {state.trades.length ? (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -52,7 +52,7 @@ export function TradesPage() {
                 <th scope="col" className="text-right">Net</th>
                 <th scope="col" className="text-right">R</th>
                 <th scope="col">How</th>
-                <th scope="col">Analysis</th>
+                <th scope="col">Analysis (open → close)</th>
               </tr>
             </thead>
             <tbody>
@@ -97,9 +97,8 @@ export function TradesPage() {
       </Panel>
       <div className="mt-5">
         <Panel title="Exchange routing" icon="flows">
-          <p className="text-sm leading-6 text-muted">Each flow is linked to one exchange. The choice is saved on that flow.</p>
           {state.flows.length ? (
-            <ul className="mt-3 grid gap-3 xl:grid-cols-2">
+            <ul className="grid gap-3 xl:grid-cols-2">
               {state.flows.map((flow) => (
                 <li key={flow.id} className="rounded-xl border border-line p-3">
                   <div className="flex items-center gap-2.5">
@@ -111,12 +110,12 @@ export function TradesPage() {
                     flowId={flow.id}
                     value={flow.exchangeId}
                     disabled={!state.configured}
-                    hint={flow.kind === "alert" ? "TradingView sends the order to this exchange." : "Saved on this flow. Orbit orders stay on the Kraken workflow."}
+                    kind={flow.kind}
                   />
                 </li>
               ))}
             </ul>
-          ) : <div className="mt-3"><Empty>No flows yet.</Empty></div>}
+          ) : <Empty>No flows yet.</Empty>}
         </Panel>
       </div>
     </>

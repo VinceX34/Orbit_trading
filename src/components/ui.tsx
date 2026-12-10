@@ -2,13 +2,12 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/orbit-icons";
 
-export function PageTitle({ title, lede, eyebrow, aside }: { title: string; lede?: string; eyebrow?: string; aside?: ReactNode }) {
+export function PageTitle({ title, eyebrow, aside }: { title: string; eyebrow?: string; aside?: ReactNode }) {
   return (
     <div className="page-title">
       <div>
         {eyebrow ? <p className="page-eyebrow">{eyebrow}</p> : null}
         <h1>{title}</h1>
-        {lede ? <p className="page-lede">{lede}</p> : null}
       </div>
       {aside}
     </div>

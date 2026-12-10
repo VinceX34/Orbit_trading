@@ -105,7 +105,6 @@
 .page-title { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.4rem; }
 .page-eyebrow { color: var(--accent); font-size: .69rem; font-weight: 720; letter-spacing: .14em; text-transform: uppercase; }
 .page-title h1 { margin-top: .2rem; font-size: clamp(2rem, 3.2vw, 2.75rem); line-height: 1.08; font-weight: 690; letter-spacing: -.052em; }
-.page-lede { max-width: 64ch; margin-top: .48rem; color: var(--muted); font-size: .9rem; line-height: 1.6; }
 .surface { min-width: 0; border: 1px solid var(--line); border-radius: 1.12rem; background: var(--elev); box-shadow: var(--shadow-card); }
 .panel-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: 1rem 1.15rem; border-bottom: 1px solid var(--line); }
 .panel-heading-icon { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: .65rem; background: var(--accent-soft); color: var(--accent); }

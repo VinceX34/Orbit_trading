@@ -46,26 +46,25 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageTitle title="Settings" eyebrow="Preferences" lede="Set your desk theme, TradingView routing and sizing per exchange." />
+      <PageTitle title="Settings" eyebrow="Preferences" />
       <div className="mb-4 grid items-start gap-4 xl:grid-cols-2">
         <Panel title="Appearance" icon="sun">
-          <p className="mb-3 text-sm leading-6 text-muted">Follow your device’s theme or choose Light or Dark. Your choice is saved in this browser.</p>
+          <p className="mb-3 text-sm leading-6 text-muted">Your theme preference is saved in this browser.</p>
           <ThemeControl />
         </Panel>
         <Panel title="TradingView alerts" icon="activity">
-          <p className="text-sm leading-6 text-muted">Alerts send orders to the exchange saved on their flow.</p>
           {state ? (
             alerts.length ? (
-              <ul className="mt-3 space-y-3">
+              <ul className="space-y-3">
                 {alerts.map((flow) => (
                   <li key={flow.id} className="rounded-xl border border-line p-3">
                     <p className="text-sm font-semibold">{flow.name}</p>
-                    <ExchangeLink key={`${flow.id}-${flow.exchangeId}`} flowId={flow.id} value={flow.exchangeId} disabled={!state.configured} hint="Saved on this flow." />
+                    <ExchangeLink key={`${flow.id}-${flow.exchangeId}`} flowId={flow.id} value={flow.exchangeId} disabled={!state.configured} kind={flow.kind} />
                   </li>
                 ))}
               </ul>
-            ) : <div className="mt-3"><Empty>No alert flows yet.</Empty></div>
-          ) : <p role="status" className="mt-3 text-sm text-muted">Loading the desk…</p>}
+            ) : <Empty>No alert flows yet.</Empty>
+          ) : <p role="status" className="text-sm text-muted">Loading the desk…</p>}
         </Panel>
       </div>
       <Panel title="Exchanges" icon="wallet">

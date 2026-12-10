@@ -117,7 +117,7 @@ export function PositionsPage() {
   if (!state) return <p className="text-sm text-muted">Loading the desk…</p>;
   return (
     <>
-      <PageTitle title="Open positions" eyebrow="Portfolio" lede="Kraken shows Orbit trades. Bitvavo and OKX show the coins held on each account." />
+      <PageTitle title="Open positions" eyebrow="Portfolio" />
       <div className="mb-6">
         <Panel title="Exchange balances" icon="wallet"><WealthTable wealth={state.wealth} /></Panel>
       </div>
@@ -130,7 +130,7 @@ export function PositionsPage() {
               <div className="mb-3 flex items-center gap-2.5">
                 <ExchangeMark id={account.id} />
                 <div>
-                  <h2 className="font-semibold">{account.name}</h2>
+                  <h2 className="font-semibold">{account.name} · {account.id === "kraken" ? "Orbit trades" : "Holdings"}</h2>
                   <p className="text-xs text-muted">{formatUsdc(account.eur)} EUR · {formatUsdc(account.usdc)} USDC</p>
                   <p className={`text-xs ${account.error ? "text-down" : "text-muted"}`}>{account.error || account.source}</p>
                 </div>

@@ -19,7 +19,6 @@ export function Dashboard() {
       <PageTitle
         title="Dashboard"
         eyebrow="Portfolio overview"
-        lede="Track your portfolio, exchange balances and desk activity."
         aside={state ? (
           <p className="surface flex items-center gap-2 px-3 py-2 text-xs text-muted">
             <Icon name="clock" size={16} />
@@ -42,10 +41,7 @@ export function Dashboard() {
           </section>
           <section aria-labelledby="dashboard-exchanges">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <h2 id="dashboard-exchanges" className="text-xl font-semibold tracking-tight">Exchanges</h2>
-                <p className="mt-0.5 text-sm text-muted">Balances and valuation sources across your accounts.</p>
-              </div>
+              <h2 id="dashboard-exchanges" className="text-xl font-semibold tracking-tight">Exchanges</h2>
               <Link href="/positions" className="inline-link">View account holdings <Icon name="arrow" size={15} /></Link>
             </div>
             <ExchangeCards wealth={state.wealth} />

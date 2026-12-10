@@ -32,7 +32,7 @@ export function AnalysisList() {
   if (!state) return <p className="text-sm text-muted">Loading the desk…</p>;
   return (
     <>
-      <PageTitle title="Analysis" eyebrow="Activity" lede="Review individual rounds and the decisions behind each trade." />
+      <PageTitle title="Analysis" eyebrow="Activity" />
       {state.analyses.length === 0 ? (
         <Empty>No round yet. A flow writes an analysis each hour it is on.</Empty>
       ) : (

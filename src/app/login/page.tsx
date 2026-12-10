@@ -15,7 +15,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           </span>
         </div>
         <div className="mt-6">
-          <PageTitle title="Unlock the desk" lede="Enter your password to open your workspace." />
+          <PageTitle title="Unlock the desk" />
         </div>
         <form action={unlock}>
           <label className="text-sm font-medium" htmlFor="password">Password</label>
