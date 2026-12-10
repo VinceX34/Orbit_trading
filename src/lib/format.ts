@@ -24,6 +24,11 @@ export function formatUsdc(value: number | null): string {
   return new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 }
 
+export function formatAmount(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return "—";
+  return new Intl.NumberFormat("en-GB", { maximumFractionDigits: 8 }).format(value);
+}
+
 export function formatR(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return "—";
   const sign = value > 0 ? "+" : "";

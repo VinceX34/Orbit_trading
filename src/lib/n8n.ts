@@ -1,6 +1,8 @@
 import { assignTradeNumbers, deriveDesk } from "./book";
 import { applyPositionLimit, parsePositionLimit, readPositionLimit } from "./flow-limit";
-import { defaultFlow, exchangeById, flowById, flows, type TradeFlow } from "./flows";
+import { loadWealth } from "./accounts";
+import { defaultFlow, exchangeById, exchanges, flowById, flows, type TradeFlow } from "./flows";
+import { emptyWealth } from "./wealth";
 import { assignAnalysisNumbers, databaseUrl, flowLimit, listDecisions, listTrades, saveDecision, saveFlowLimit, saveTrades } from "./store";
 import type { CoinLane, Decision, DeskState, FlowState, StaticBook, StaticHistory, StaticPending, StaticPosition } from "./types";
 
@@ -252,7 +254,8 @@ function blank(): DeskState {
     configured: missing.length === 0,
     missing,
     error: null,
-    exchanges: flowCards.map((flow) => ({ id: flow.exchangeId, name: flow.exchangeName, quote: flow.quote })).filter((exchange, index, list) => list.findIndex((item) => item.id === exchange.id) === index),
+    exchanges: exchanges.map((exchange) => ({ id: exchange.id, name: exchange.name, quote: exchange.quote })),
+    wealth: emptyWealth(),
     flows: flowCards,
     equityQuote: null,
     dayPnlPct: null,
@@ -336,6 +339,7 @@ export async function loadDesk(): Promise<DeskState> {
   const newest = [...state.flows].filter((flow) => flow.asOf).sort((a, b) => (b.asOf || "").localeCompare(a.asOf || ""))[0];
   state.dayPnlPct = newest?.dayPnlPct ?? null;
   state.asOf = newest?.asOf ?? state.analyses[0]?.startedAt ?? null;
+  state.wealth = await loadWealth(state.equityQuote);
   return state;
 }
 

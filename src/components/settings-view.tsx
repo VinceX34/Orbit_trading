@@ -42,7 +42,7 @@ export function SettingsPage() {
       <section className="mt-4 rounded-lg border border-line bg-elev p-4">
         <h2 className="text-sm font-medium">Exchanges</h2>
         <p className="mt-1 text-sm leading-6 text-muted">
-          An exchange is a broker account. A flow is the n8n workflow that trades on it. Adding a broker means a new exchange here, with its own flow and its own switch.
+          Kraken, Bitvavo and OKX are the accounts. A flow is the n8n workflow that trades on one of them. Balances stay read-only until a flow is linked.
         </p>
         <ul className="mt-4 space-y-3">
           {(state?.exchanges || []).map((exchange) => {

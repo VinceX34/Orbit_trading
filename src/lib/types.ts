@@ -186,12 +186,42 @@ export type ExchangeState = {
   quote: string;
 };
 
+export type Holding = {
+  exchangeId: string;
+  symbol: string;
+  amount: number;
+  side: "long" | "short" | "spot";
+  valueEur: number | null;
+  valueUsdc: number | null;
+};
+
+export type ExchangeAccount = {
+  id: string;
+  name: string;
+  quote: string;
+  connected: boolean;
+  source: string;
+  eur: number | null;
+  usdc: number | null;
+  error: string | null;
+};
+
+export type WealthState = {
+  eur: number | null;
+  usdc: number | null;
+  eurPerUsdc: number | null;
+  note: string;
+  exchanges: ExchangeAccount[];
+  holdings: Holding[];
+};
+
 export type DeskState = {
   configured: boolean;
   missing: string[];
   error: string | null;
   notice?: string | null;
   exchanges: ExchangeState[];
+  wealth: WealthState;
   flows: FlowState[];
   equityQuote: number | null;
   dayPnlPct: number | null;

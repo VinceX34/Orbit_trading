@@ -43,10 +43,12 @@ function OpenLimit({ flowId, value, disabled }: { flowId: string; value: number;
 export function FlowList({ compact }: { compact?: boolean }) {
   const { state, busyFlow, setFlow, runFlow } = useDesk();
   if (!state) return <p className="text-sm text-muted">Loading the desk…</p>;
-  const grouped = state.exchanges.map((exchange) => ({
-    exchange,
-    flows: state.flows.filter((flow) => flow.exchangeId === exchange.id),
-  }));
+  const grouped = state.exchanges
+    .map((exchange) => ({
+      exchange,
+      flows: state.flows.filter((flow) => flow.exchangeId === exchange.id),
+    }))
+    .filter((group) => group.flows.length > 0);
   return (
     <div className="space-y-6">
       {grouped.map(({ exchange, flows }) => (

@@ -23,7 +23,9 @@ The flow is named **Orbit** and stays unpublished until the switch flips: [Orbit
 
 The **Orbit** node uses the credential **OpenAi account**, model `gpt-5.6-luna`. Without a working OpenAI key the round writes `model_offline` and no new order goes out. The desk rules on open positions still run.
 
-The Kraken key and secret live in the n8n data table `orbit_kraken`. Permissions on that key: Query Funds, Query Open Orders & Trades, Query Closed Orders & Trades, Create & Modify Orders, Cancel/Close Orders. No Withdraw. Shorts run on Kraken margin with the same key, so margin trading must be enabled on the account.
+The Kraken key and secret live in the n8n data table `orbit_kraken`. Permissions on that key: Query Funds, Query Open Orders & Trades, Query Closed Orders & Trades, Create & Modify Orders, Cancel/Close Orders. No Withdraw. Shorts run on Kraken margin with the same key, so margin trading must be enabled on the account. The desk reads Kraken wealth from the last Orbit round (free USDC plus Orbit's own positions), not from a second copy of that key.
+
+Bitvavo and OKX balances are read-only. Put `BITVAVO_API_KEY` and `BITVAVO_API_SECRET` in the environment for a key that can view the balance and cannot withdraw or trade. Put `OKX_API_KEY`, `OKX_API_SECRET` and `OKX_API_PASSPHRASE` in the environment for a key that can read the account and cannot withdraw or trade. The dashboard totals those accounts with Kraken in EUR and USDC. A missing key leaves that exchange out of the total and leaves the rest of the desk usable.
 
 Without the keys Orbit only reads the public prices and writes wait. No order goes out.
 

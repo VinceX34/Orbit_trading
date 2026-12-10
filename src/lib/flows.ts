@@ -16,7 +16,11 @@ export type TradeFlow = {
   maxPositions: number;
 };
 
-export const exchanges: Exchange[] = [{ id: "kraken", name: "Kraken", quote: "USDC" }];
+export const exchanges: Exchange[] = [
+  { id: "kraken", name: "Kraken", quote: "USDC" },
+  { id: "bitvavo", name: "Bitvavo", quote: "EUR" },
+  { id: "okx", name: "OKX", quote: "USDC" },
+];
 
 export const flows: TradeFlow[] = [
   {
