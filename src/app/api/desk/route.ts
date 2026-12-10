@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { defaultFlow } from "@/lib/flows";
-import { loadDesk, runFlow, setFlowLimit, setFlowPublished } from "@/lib/n8n";
+import { loadDesk, runFlow, setFlowExchange, setFlowLimit, setFlowPublished } from "@/lib/n8n";
 
 export async function GET() {
   await connection();
@@ -10,8 +10,14 @@ export async function GET() {
 
 export async function POST(request: Request) {
   await connection();
-  const body = (await request.json()) as { active?: boolean; run?: boolean; flowId?: string; maxPositions?: number };
+  const body = (await request.json()) as { active?: boolean; run?: boolean; flowId?: string; maxPositions?: number; exchangeId?: string };
   const flowId = body.flowId || defaultFlow().id;
-  const state = body.run ? await runFlow(flowId) : body.maxPositions !== undefined ? await setFlowLimit(flowId, body.maxPositions) : await setFlowPublished(flowId, Boolean(body.active));
+  const state = body.run
+    ? await runFlow(flowId)
+    : body.maxPositions !== undefined
+      ? await setFlowLimit(flowId, body.maxPositions)
+      : body.exchangeId !== undefined
+        ? await setFlowExchange(flowId, body.exchangeId)
+        : await setFlowPublished(flowId, Boolean(body.active));
   return Response.json(state, { headers: { "Cache-Control": "no-store" } });
 }

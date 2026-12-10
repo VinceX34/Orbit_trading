@@ -1,5 +1,5 @@
 import { neon } from "@neondatabase/serverless";
-import { defaultFlow } from "./flows";
+import { defaultFlow, parseExchangeId } from "./flows";
 import { parsePositionLimit } from "./flow-limit";
 import type { CoinLane, Decision, OrderFill, Trade } from "./types";
 
@@ -64,6 +64,7 @@ async function ready(): Promise<void> {
           max_positions INTEGER NOT NULL
         )`,
       );
+      await sql.query(`ALTER TABLE flow_settings ADD COLUMN IF NOT EXISTS exchange_id TEXT`);
       await sql.query(
         `CREATE TABLE IF NOT EXISTS trades (
           id TEXT PRIMARY KEY,
@@ -287,6 +288,7 @@ async function ensureFlowSettings(): Promise<void> {
       max_positions INTEGER NOT NULL
     )`,
   );
+  await client().query(`ALTER TABLE flow_settings ADD COLUMN IF NOT EXISTS exchange_id TEXT`);
 }
 
 export async function flowLimit(flowId: string, fallback: number): Promise<number> {
@@ -310,6 +312,31 @@ export async function saveFlowLimit(flowId: string, maxPositions: number): Promi
     `INSERT INTO flow_settings (flow_id, max_positions) VALUES ($1, $2)
      ON CONFLICT (flow_id) DO UPDATE SET max_positions = excluded.max_positions`,
     [flowId, maxPositions],
+  );
+}
+
+export async function flowExchange(flowId: string, fallback: string, maxPositions: number): Promise<string> {
+  const safeFallback = parseExchangeId(fallback) || "kraken";
+  if (!databaseUrl()) return safeFallback;
+  await ensureFlowSettings();
+  const existing = rowsOf(await client().query(`SELECT exchange_id FROM flow_settings WHERE flow_id = $1`, [flowId]))[0];
+  const parsed = parseExchangeId(existing?.exchange_id);
+  if (parsed) return parsed;
+  await client().query(
+    `INSERT INTO flow_settings (flow_id, max_positions, exchange_id) VALUES ($1, $2, $3)
+     ON CONFLICT (flow_id) DO UPDATE SET exchange_id = COALESCE(flow_settings.exchange_id, excluded.exchange_id)`,
+    [flowId, maxPositions, safeFallback],
+  );
+  return safeFallback;
+}
+
+export async function saveFlowExchange(flowId: string, exchangeId: string, maxPositions: number): Promise<void> {
+  if (!databaseUrl()) return;
+  await ensureFlowSettings();
+  await client().query(
+    `INSERT INTO flow_settings (flow_id, max_positions, exchange_id) VALUES ($1, $2, $3)
+     ON CONFLICT (flow_id) DO UPDATE SET exchange_id = excluded.exchange_id`,
+    [flowId, maxPositions, exchangeId],
   );
 }
 

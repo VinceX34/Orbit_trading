@@ -57,6 +57,11 @@ export function exchangeById(id: string): Exchange | undefined {
   return exchanges.find((exchange) => exchange.id === id);
 }
 
+export function parseExchangeId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  return exchanges.some((exchange) => exchange.id === value) ? value : null;
+}
+
 export function defaultFlow(): TradeFlow {
   const flow = flows[0];
   if (!flow) throw new Error("No trade flow is registered.");

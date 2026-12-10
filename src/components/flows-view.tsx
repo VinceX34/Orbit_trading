@@ -4,6 +4,43 @@ import { useState } from "react";
 import { useDesk } from "@/components/desk-provider";
 import { PageTitle, Switch } from "@/components/ui";
 import { positionLimit } from "@/lib/flow-limit";
+import { exchanges } from "@/lib/flows";
+
+function ExchangeLink({ flowId, value, disabled }: { flowId: string; value: string; disabled: boolean }) {
+  const { setExchange, busyFlow } = useDesk();
+  const [draft, setDraft] = useState(value);
+  const ready = draft !== value && exchanges.some((exchange) => exchange.id === draft);
+  return (
+    <form
+      className="mt-3 flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ready) void setExchange(flowId, draft);
+      }}
+    >
+      <label className="text-xs text-muted" htmlFor={`exchange-${flowId}`}>
+        Exchange
+      </label>
+      <select
+        id={`exchange-${flowId}`}
+        value={draft}
+        disabled={disabled}
+        onChange={(event) => setDraft(event.target.value)}
+        className="rounded-md border border-line bg-bg px-2 py-1 text-sm"
+      >
+        {exchanges.map((exchange) => (
+          <option key={exchange.id} value={exchange.id}>
+            {exchange.name}
+          </option>
+        ))}
+      </select>
+      <button type="submit" disabled={disabled || busyFlow === flowId || !ready} className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-sunken disabled:opacity-40">
+        Save
+      </button>
+      <span className="text-xs text-muted">Saved for this flow. Orbit orders stay on the Kraken workflow.</span>
+    </form>
+  );
+}
 
 function OpenLimit({ flowId, value, disabled }: { flowId: string; value: number; disabled: boolean }) {
   const { setLimit, busyFlow } = useDesk();
@@ -72,7 +109,7 @@ export function FlowList({ compact }: { compact?: boolean }) {
                       <p className="mt-1 text-sm leading-6 text-muted">{flow.summary}</p>
                       <p className="mt-1 text-xs text-muted">
                         {flow.published === null ? "Not connected yet." : on ? "On. The next hour runs." : "Off. The next hour does not run."}
-                        {compact ? ` At most ${flow.maxPositions} open.` : ""}
+                        {compact ? ` Linked to ${flow.exchangeName}. At most ${flow.maxPositions} open.` : ""}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -80,6 +117,7 @@ export function FlowList({ compact }: { compact?: boolean }) {
                       <Switch on={on} disabled={!state.configured || busy || flow.published === null} label={`${flow.name} ${on ? "on" : "off"}`} onClick={() => void setFlow(flow.id, !on)} />
                     </div>
                   </div>
+                  {compact ? null : <ExchangeLink key={`${flow.id}-${flow.exchangeId}`} flowId={flow.id} value={flow.exchangeId} disabled={!state.configured || busy} />}
                   {compact ? null : <OpenLimit key={`${flow.id}-${flow.maxPositions}`} flowId={flow.id} value={flow.maxPositions} disabled={!state.configured || busy} />}
                   {compact ? null : (
                     <button
@@ -106,7 +144,7 @@ export function FlowsPage() {
     <>
       <PageTitle
         title="Flows"
-        lede="A flow is an n8n workflow tied to one exchange. Each one has its own switch and its own limit on how many positions may be open. That limit is what the model is told, and what the desk enforces."
+        lede="A flow is an n8n workflow linked to one exchange. Pick the exchange on the flow. That choice does not change where Orbit already sends its orders. Each flow still has its own switch and its own open-position limit."
       />
       <FlowList />
     </>

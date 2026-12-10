@@ -1,9 +1,9 @@
 import { assignTradeNumbers, deriveDesk } from "./book";
 import { applyPositionLimit, parsePositionLimit, readPositionLimit } from "./flow-limit";
 import { loadWealth } from "./accounts";
-import { defaultFlow, exchangeById, exchanges, flowById, flows, type TradeFlow } from "./flows";
+import { defaultFlow, exchangeById, exchanges, flowById, flows, parseExchangeId, type TradeFlow } from "./flows";
 import { emptyWealth } from "./wealth";
-import { assignAnalysisNumbers, databaseUrl, flowLimit, listDecisions, listTrades, saveDecision, saveFlowLimit, saveTrades } from "./store";
+import { assignAnalysisNumbers, databaseUrl, flowExchange, flowLimit, listDecisions, listTrades, saveDecision, saveFlowExchange, saveFlowLimit, saveTrades } from "./store";
 import type { CoinLane, Decision, DeskState, FlowState, StaticBook, StaticHistory, StaticPending, StaticPosition } from "./types";
 
 type ExecutionRow = {
@@ -340,6 +340,21 @@ export async function loadDesk(): Promise<DeskState> {
   state.dayPnlPct = newest?.dayPnlPct ?? null;
   state.asOf = newest?.asOf ?? state.analyses[0]?.startedAt ?? null;
   state.wealth = await loadWealth(state.equityQuote);
+  for (const flow of flows) {
+    const card = state.flows.find((item) => item.id === flow.id);
+    if (!card) continue;
+    try {
+      const linked = await flowExchange(flow.id, flow.exchangeId, flow.maxPositions);
+      const exchange = exchangeById(linked);
+      card.exchangeId = linked;
+      if (exchange) {
+        card.exchangeName = exchange.name;
+        card.quote = exchange.quote;
+      }
+    } catch (error) {
+      state.error = state.error || (error instanceof Error ? error.message : "Could not read the flow exchange.");
+    }
+  }
   return state;
 }
 
@@ -414,6 +429,24 @@ export async function setFlowLimit(flowId: string, raw: unknown): Promise<DeskSt
     if (card && !error) card.maxPositions = maxPositions;
     return state;
   }
+  return loadDesk();
+}
+
+export async function setFlowExchange(flowId: string, raw: unknown): Promise<DeskState> {
+  const flow = flowById(flowId);
+  const exchangeId = parseExchangeId(raw);
+  if (!flow || !exchangeId) {
+    const state = await loadDesk();
+    state.error = !flow ? "Unknown flow." : "Unknown exchange.";
+    return state;
+  }
+  const { missing } = config();
+  if (missing.length) {
+    const state = await loadDesk();
+    state.error = "Fill in the missing values in .env.local first.";
+    return state;
+  }
+  await saveFlowExchange(flow.id, exchangeId, flow.maxPositions);
   return loadDesk();
 }
 
