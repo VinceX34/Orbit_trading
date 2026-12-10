@@ -111,6 +111,7 @@ export function TradesPage() {
                     value={flow.exchangeId}
                     disabled={!state.configured}
                     kind={flow.kind}
+                    copied={flow.removable && flow.kind === "orbit"}
                   />
                 </li>
               ))}

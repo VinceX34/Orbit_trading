@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { alertRuntimeSource } from "./alert-runtime";
 
 export const alertWebhookPath = "tradingview-alert";
@@ -14,8 +15,14 @@ const ids = {
   webhookId: "7c1a0a10-0000-4000-8000-000000000010",
 };
 
-export function alertWebhookUrl(baseUrl: string): string {
-  return `${baseUrl.replace(/\/$/, "")}/webhook/${alertWebhookPath}`;
+export function alertWebhookUuid(flowId: string): string {
+  if (flowId === "tradingview") return ids.webhookId;
+  const hex = createHash("sha256").update(`orbit-webhook:${flowId}`).digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+export function alertWebhookUrl(baseUrl: string, path = alertWebhookPath): string {
+  return `${baseUrl.replace(/\/$/, "")}/webhook/${path}`;
 }
 
 export function alertCode(): string {
@@ -41,6 +48,10 @@ const desk = $("Alert Config").first().json || {};
 const runtime = createAlertRuntime(crypto);
 return runtime.handle($("TradingView").first().json, {
   token: String(desk.token || ""),
+  flowId: String(desk.flowId || ""),
+  exchangeId: String(desk.exchangeId || ""),
+  openPct: Number(desk.openPct),
+  closePct: Number(desk.closePct),
   flows: desk.flows || "",
   percents: desk.percents || ""
 }, {
@@ -74,23 +85,7 @@ function dataTableNode(id: string, name: string, tableId: string, tableName: str
   };
 }
 
-function stableJson(value: Record<string, unknown>): string {
-  const ordered: Record<string, unknown> = {};
-  for (const key of Object.keys(value).sort()) {
-    const inner = value[key];
-    if (inner && typeof inner === "object" && !Array.isArray(inner)) {
-      const child = inner as Record<string, unknown>;
-      const sorted: Record<string, unknown> = {};
-      for (const name of Object.keys(child).sort()) sorted[name] = child[name];
-      ordered[key] = sorted;
-    } else {
-      ordered[key] = inner;
-    }
-  }
-  return JSON.stringify(ordered);
-}
-
-export function buildAlertWorkflow(input: { token: string; flows: Record<string, string>; percents: Record<string, { openPct: number; closePct: number }>; tables: TableIds }) {
+export function buildAlertWorkflow(input: { token: string; name: string; path: string; flowId: string; exchangeId: string; openPct: number; closePct: number; tables: TableIds }) {
   const nodes: Record<string, unknown>[] = [
     {
       id: ids.webhook,
@@ -98,10 +93,10 @@ export function buildAlertWorkflow(input: { token: string; flows: Record<string,
       type: "n8n-nodes-base.webhook",
       typeVersion: 2.2,
       position: [240, 300],
-      webhookId: ids.webhookId,
+      webhookId: alertWebhookUuid(input.flowId),
       parameters: {
         httpMethod: "POST",
-        path: alertWebhookPath,
+        path: input.path,
         authentication: "none",
         responseMode: "onReceived",
         options: {},
@@ -125,8 +120,10 @@ export function buildAlertWorkflow(input: { token: string; flows: Record<string,
         assignments: {
           assignments: [
             assignment("token", input.token),
-            assignment("flows", stableJson(input.flows)),
-            assignment("percents", stableJson(input.percents)),
+            assignment("flowId", input.flowId),
+            assignment("exchangeId", input.exchangeId),
+            assignment("openPct", input.openPct),
+            assignment("closePct", input.closePct),
           ],
         },
       },
@@ -149,7 +146,7 @@ export function buildAlertWorkflow(input: { token: string; flows: Record<string,
     connections[from] = { main: [[{ node: to, type: "main", index: 0 }]] };
   }
   return {
-    name: alertWorkflowName,
+    name: input.name,
     nodes,
     connections,
     settings: { executionOrder: "v1", availableInMCP: false },
@@ -199,11 +196,11 @@ export function sameAlertWorkflow(live: { nodes?: unknown; connections?: unknown
       const wanted = String(parametersOf(node).jsCode || "").replace(/\r\n/g, "\n");
       if (liveCode !== wanted) return false;
     }
-    if (name === "TradingView" && parametersOf(found).path !== alertWebhookPath) return false;
+    if (name === "TradingView" && parametersOf(found).path !== parametersOf(node).path) return false;
     if (name === "Alert Config") {
       const wanted = assignmentsOf(node);
       const current = assignmentsOf(found);
-      for (const key of ["token", "flows", "percents"]) {
+      for (const key of ["token", "flowId", "exchangeId", "openPct", "closePct"]) {
         if (current.get(key) !== wanted.get(key)) return false;
       }
     }

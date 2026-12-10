@@ -1,5 +1,5 @@
 import { neon } from "@neondatabase/serverless";
-import { defaultFlow, parseExchangeId } from "./flows";
+import { customFlow, defaultFlow, flows, isSeedFlow, parseExchangeId, type TradeFlow } from "./flows";
 import { parsePositionLimit } from "./flow-limit";
 import { alertDefaults, parsePercent } from "./percents";
 import type { CoinLane, Decision, OrderFill, Trade } from "./types";
@@ -299,6 +299,20 @@ async function ensureFlowSettings(): Promise<void> {
   );
   await client().query(`ALTER TABLE flow_settings ADD COLUMN IF NOT EXISTS exchange_id TEXT`);
   await client().query(`ALTER TABLE flow_settings ADD COLUMN IF NOT EXISTS workflow_id TEXT`);
+  await client().query(`ALTER TABLE flow_settings ADD COLUMN IF NOT EXISTS name TEXT`);
+  await client().query(`ALTER TABLE flow_settings ADD COLUMN IF NOT EXISTS kind TEXT`);
+  await client().query(`ALTER TABLE flow_settings ADD COLUMN IF NOT EXISTS webhook_path TEXT`);
+  for (const flow of flows) {
+    await client().query(
+      `INSERT INTO flow_settings (flow_id, max_positions, exchange_id, name, kind, webhook_path)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (flow_id) DO UPDATE SET
+         name = COALESCE(flow_settings.name, excluded.name),
+         kind = COALESCE(flow_settings.kind, excluded.kind),
+         webhook_path = COALESCE(flow_settings.webhook_path, excluded.webhook_path)`,
+      [flow.id, flow.maxPositions, flow.exchangeId, flow.name, flow.kind, flow.webhookPath],
+    );
+  }
 }
 
 async function ensureExchangeSettings(): Promise<void> {
@@ -377,6 +391,57 @@ export async function saveFlowWorkflowId(flowId: string, workflowId: string, max
      ON CONFLICT (flow_id) DO UPDATE SET workflow_id = excluded.workflow_id`,
     [flowId, maxPositions, workflowId],
   );
+}
+
+export async function listDeskFlows(): Promise<TradeFlow[]> {
+  if (!databaseUrl()) return flows;
+  await ensureFlowSettings();
+  const rows = rowsOf(await client().query(`SELECT flow_id, name, kind, exchange_id, max_positions, webhook_path FROM flow_settings WHERE kind IN ('orbit', 'alert')`));
+  const byId = new Map(rows.map((row) => [String(row.flow_id || ""), row]));
+  const ordered: TradeFlow[] = [];
+  for (const seed of flows) {
+    const row = byId.get(seed.id);
+    byId.delete(seed.id);
+    if (!row) {
+      ordered.push(seed);
+      continue;
+    }
+    const exchangeId = parseExchangeId(row.exchange_id) || seed.exchangeId;
+    const maxPositions = Number(row.max_positions);
+    ordered.push({
+      ...seed,
+      name: String(row.name || seed.name),
+      exchangeId,
+      maxPositions: Number.isInteger(maxPositions) ? maxPositions : seed.maxPositions,
+      webhookPath: String(row.webhook_path || seed.webhookPath),
+    });
+  }
+  const extra = [...byId.values()].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+  for (const row of extra) {
+    const kind = row.kind === "alert" ? "alert" : row.kind === "orbit" ? "orbit" : null;
+    const exchangeId = parseExchangeId(row.exchange_id);
+    const id = String(row.flow_id || "");
+    if (!kind || !exchangeId || !id || isSeedFlow(id)) continue;
+    const maxPositions = Number(row.max_positions);
+    ordered.push(customFlow({ id, name: String(row.name || id), kind, exchangeId, maxPositions: Number.isInteger(maxPositions) ? maxPositions : 3, webhookPath: String(row.webhook_path || "") || undefined }));
+  }
+  return ordered;
+}
+
+export async function insertDeskFlow(flow: TradeFlow): Promise<void> {
+  if (!databaseUrl()) return;
+  await ensureFlowSettings();
+  await client().query(
+    `INSERT INTO flow_settings (flow_id, max_positions, exchange_id, name, kind, webhook_path)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [flow.id, flow.maxPositions, flow.exchangeId, flow.name, flow.kind, flow.webhookPath],
+  );
+}
+
+export async function deleteDeskFlow(flowId: string): Promise<void> {
+  if (!databaseUrl() || isSeedFlow(flowId)) return;
+  await ensureFlowSettings();
+  await client().query(`DELETE FROM flow_settings WHERE flow_id = $1`, [flowId]);
 }
 
 export async function exchangePercents(exchangeId: string): Promise<{ openPct: number; closePct: number }> {

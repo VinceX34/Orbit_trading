@@ -1,5 +1,5 @@
 import { alertWorkflowName, buildAlertWorkflow, krakenTableId, sameAlertWorkflow } from "./alert-workflow";
-import { exchanges, flowById, flows } from "./flows";
+import type { TradeFlow } from "./flows";
 import { exchangePercents, flowExchange, flowWorkflowId, saveFlowWorkflowId } from "./store";
 
 type SyncResult = {
@@ -92,7 +92,7 @@ async function republish(workflowId: string): Promise<string | null> {
   if (response.status === 404 || response.status === 405) {
     response = await n8n(`/workflows/${workflowId}/activate`, { method: "POST", body: "{}" });
   }
-  if (!response.ok) return `The TradingView flow was saved, but the published version did not update (${response.status}).`;
+  if (!response.ok) return `The flow was saved, but the published version did not update (${response.status}).`;
   return null;
 }
 
@@ -103,7 +103,7 @@ async function writeWorkflow(workflowId: string, workflow: ReturnType<typeof bui
   return n8n(`/workflows/${workflowId}`, {
     method: "PUT",
     body: JSON.stringify({
-      name: alertWorkflowName,
+      name: workflow.name,
       nodes: [...workflow.nodes, ...sticky],
       connections: workflow.connections,
       settings: {
@@ -114,17 +114,14 @@ async function writeWorkflow(workflowId: string, workflow: ReturnType<typeof bui
   });
 }
 
-export async function syncAlertWorkflow(): Promise<SyncResult> {
-  const flow = flowById("tradingview");
-  if (!flow) return { workflowId: null, published: null, error: "Unknown flow.", notice: null };
+export async function syncAlertFlow(flow: TradeFlow): Promise<SyncResult> {
   const empty = { workflowId: null, published: null, error: null, notice: null };
+  if (flow.kind !== "alert") return empty;
   if (!process.env.N8N_API_KEY) return empty;
-  const links: Record<string, string> = {};
-  for (const item of flows) links[item.id] = await flowExchange(item.id, item.exchangeId, item.maxPositions);
-  const percents: Record<string, { openPct: number; closePct: number }> = {};
-  for (const exchange of exchanges) percents[exchange.id] = await exchangePercents(exchange.id);
+  const exchangeId = await flowExchange(flow.id, flow.exchangeId, flow.maxPositions);
+  const percents = await exchangePercents(exchangeId);
   const token = process.env.TRADINGVIEW_WEBHOOK_TOKEN?.trim() || "";
-  const pinned = process.env.TRADINGVIEW_WORKFLOW_ID?.trim() || "";
+  const pinned = flow.seed ? process.env.TRADINGVIEW_WORKFLOW_ID?.trim() || "" : "";
   const stored = pinned || (await flowWorkflowId(flow.id)) || "";
   let live: Record<string, unknown> | null = null;
   let workflowId = stored;
@@ -133,30 +130,30 @@ export async function syncAlertWorkflow(): Promise<SyncResult> {
     if (response.ok) {
       live = (await response.json()) as Record<string, unknown>;
     } else if (pinned) {
-      return { workflowId: null, published: null, error: `Could not fetch TradingView (${response.status}).`, notice: null };
+      return { workflowId: null, published: null, error: `Could not fetch ${flow.name} (${response.status}).`, notice: null };
     } else {
       workflowId = "";
     }
   }
-  if (!workflowId) {
+  if (!workflowId && flow.seed) {
     const listed = await n8n("/workflows?limit=100");
     if (!listed.ok) return { workflowId: null, published: null, error: `Could not list n8n workflows (${listed.status}).`, notice: null };
     const found = rows(await listed.json()).find((row) => row.name === alertWorkflowName);
     workflowId = found && typeof found.id === "string" ? found.id : "";
     if (workflowId) {
       const response = await n8n(`/workflows/${workflowId}`);
-      if (!response.ok) return { workflowId: null, published: null, error: `Could not fetch TradingView (${response.status}).`, notice: null };
+      if (!response.ok) return { workflowId: null, published: null, error: `Could not fetch ${flow.name} (${response.status}).`, notice: null };
       live = (await response.json()) as Record<string, unknown>;
     }
   }
   const tables = await tableIds(live);
-  const desired = buildAlertWorkflow({ token, flows: links, percents, tables: tables.tables });
+  const desired = buildAlertWorkflow({ token, name: flow.seed ? alertWorkflowName : flow.name, path: flow.webhookPath, flowId: flow.id, exchangeId, openPct: percents.openPct, closePct: percents.closePct, tables: tables.tables });
   if (!workflowId) {
     const created = await n8n("/workflows", { method: "POST", body: JSON.stringify(desired) });
-    if (!created.ok) return { workflowId: null, published: null, error: `Could not create the TradingView flow (${created.status}). The API key needs workflow:create.`, notice: tables.notice };
+    if (!created.ok) return { workflowId: null, published: null, error: `Could not create ${flow.name} (${created.status}). The API key needs workflow:create.`, notice: tables.notice };
     const body = (await created.json()) as Record<string, unknown>;
     const id = typeof body.id === "string" ? body.id : "";
-    if (!id) return { workflowId: null, published: null, error: "n8n did not return a TradingView workflow id.", notice: tables.notice };
+    if (!id) return { workflowId: null, published: null, error: `n8n did not return an id for ${flow.name}.`, notice: tables.notice };
     await saveFlowWorkflowId(flow.id, id, flow.maxPositions);
     return { workflowId: id, published: false, error: null, notice: tables.notice };
   }
@@ -166,7 +163,7 @@ export async function syncAlertWorkflow(): Promise<SyncResult> {
     return { workflowId, published: wasOn, error: null, notice: tables.notice };
   }
   const put = await writeWorkflow(workflowId, desired, live || {});
-  if (!put.ok) return { workflowId, published: wasOn, error: `Could not update the TradingView flow (${put.status}).`, notice: tables.notice };
+  if (!put.ok) return { workflowId, published: wasOn, error: `Could not update ${flow.name} (${put.status}).`, notice: tables.notice };
   if (!wasOn) return { workflowId, published: false, error: null, notice: tables.notice };
   const publishError = await republish(workflowId);
   return { workflowId, published: publishError ? wasOn : true, error: publishError, notice: tables.notice };

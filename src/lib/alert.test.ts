@@ -176,27 +176,51 @@ test("the alert uses the exchange saved on the flow", async () => {
   assert.equal(JSON.parse(order?.body || "{}").amountQuote, "1000");
 });
 
+test("each alert flow keeps its own exchange", async () => {
+  const runtime = loadRuntime();
+  const { calls, fetchImpl } = callsOf();
+  const outcome = await runtime.handle(
+    { body: { token: "test-token", symbol: "BTC", side: "buy" } },
+    {
+      token: "test-token",
+      flowId: "tv-abc",
+      exchangeId: "kraken",
+      openPct: 20,
+      closePct: 100,
+      flows: JSON.stringify({ tradingview: "kraken", "tv-abc": "bitvavo" }),
+      percents: JSON.stringify({ kraken: { openPct: 20, closePct: 100 }, bitvavo: { openPct: 10, closePct: 40 } }),
+    },
+    { kraken: null, bitvavo: { key: "key", secret: "secret" }, okx: null },
+    fetchImpl,
+    "1000",
+  );
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.exchange, "bitvavo");
+  assert.equal(outcome.quoteAmount, 1000);
+  const order = calls.find((call) => call.url.includes("/v2/order"));
+  assert.equal(JSON.parse(order?.body || "{}").amountQuote, "1000");
+});
+
 test("the workflow code parses and keeps the token out of the script", () => {
   const code = alertCode();
   new Function(code);
   assert.equal(code.includes("test-token"), false);
   assert.doesNotMatch(code, /Risk Gate|maxSizePct/);
-  assert.match(code, /desk\.flows/);
-  assert.doesNotMatch(code, /desk\.exchangeId/);
-  const percents = { kraken: { openPct: 20, closePct: 100 }, bitvavo: { openPct: 20, closePct: 50 }, okx: { openPct: 20, closePct: 50 } };
-  const workflow = buildAlertWorkflow({ token: "test-token", flows: { "orbit-kraken": "kraken", tradingview: "bitvavo" }, percents, tables: { kraken: "kraken-table" } });
+  assert.match(code, /desk\.flowId/);
+  assert.match(code, /desk\.exchangeId/);
+  const workflow = buildAlertWorkflow({ token: "test-token", name: "TradingView 2", path: "tv-abc", flowId: "tv-abc", exchangeId: "okx", openPct: 20, closePct: 50, tables: { kraken: "kraken-table" } });
   const place = workflow.nodes.find((node) => node.name === "Place Alert");
   assert.equal((place?.parameters as { jsCode?: string }).jsCode?.includes("test-token"), false);
   const config = workflow.nodes.find((node) => node.name === "Alert Config");
   const assignments = (config?.parameters as { assignments?: { assignments?: { name: string; value: unknown }[] } }).assignments?.assignments || [];
-  assert.equal(assignments.some((item) => item.name === "exchangeId"), false);
-  const links = JSON.parse(String(assignments.find((item) => item.name === "flows")?.value));
-  const stored = JSON.parse(String(assignments.find((item) => item.name === "percents")?.value));
-  assert.equal(links.tradingview, "bitvavo");
-  assert.equal(links["orbit-kraken"], "kraken");
-  assert.equal(stored.bitvavo.closePct, 50);
+  assert.equal(assignments.find((item) => item.name === "flowId")?.value, "tv-abc");
+  assert.equal(assignments.find((item) => item.name === "exchangeId")?.value, "okx");
+  assert.equal(assignments.find((item) => item.name === "closePct")?.value, 50);
+  const webhook = workflow.nodes.find((node) => node.name === "TradingView");
+  assert.equal((webhook?.parameters as { path?: string }).path, "tv-abc");
+  assert.equal(workflow.name, "TradingView 2");
   assert.equal(workflow.nodes.some((node) => node.name === "Bitvavo Keys"), false);
   assert.equal(sameAlertWorkflow(workflow, workflow), true);
-  const drifted = buildAlertWorkflow({ token: "test-token", flows: { "orbit-kraken": "kraken", tradingview: "okx" }, percents, tables: { kraken: "kraken-table" } });
+  const drifted = buildAlertWorkflow({ token: "test-token", name: "TradingView 2", path: "tv-abc", flowId: "tv-abc", exchangeId: "bitvavo", openPct: 20, closePct: 50, tables: { kraken: "kraken-table" } });
   assert.equal(sameAlertWorkflow(workflow, drifted), false);
 });

@@ -1,12 +1,13 @@
-import { syncAlertWorkflow } from "./alert-sync";
+import { syncAlertFlow } from "./alert-sync";
 import { alertWebhookUrl } from "./alert-workflow";
 import { assignTradeNumbers, deriveDesk } from "./book";
 import { applyPositionLimit, parsePositionLimit, readPositionLimit } from "./flow-limit";
 import { alertDefaults, parsePercent } from "./percents";
 import { loadWealth } from "./accounts";
-import { defaultFlow, exchangeById, exchanges, flowById, flows, parseExchangeId, type TradeFlow } from "./flows";
+import { copyOrbitWorkflow } from "./orbit-copy";
+import { customFlow, defaultFlow, exchangeById, exchanges, flowCap, isSeedFlow, newFlowId, nextFlowName, parseExchangeId, parseFlowKind, parseFlowName, type TradeFlow } from "./flows";
 import { emptyWealth } from "./wealth";
-import { assignAnalysisNumbers, databaseUrl, exchangePercents, flowExchange, flowLimit, listDecisions, listTrades, saveDecision, saveExchangePercents, saveFlowExchange, saveFlowLimit, saveTrades } from "./store";
+import { assignAnalysisNumbers, databaseUrl, deleteDeskFlow, exchangePercents, flowExchange, flowLimit, flowWorkflowId, insertDeskFlow, listDecisions, listDeskFlows, listTrades, saveDecision, saveExchangePercents, saveFlowExchange, saveFlowLimit, saveFlowWorkflowId, saveTrades } from "./store";
 import type { CoinLane, Decision, DeskState, FlowState, StaticBook, StaticHistory, StaticPending, StaticPosition } from "./types";
 
 type ExecutionRow = {
@@ -233,10 +234,11 @@ function publishedFrom(workflow: Record<string, unknown>): boolean {
   return Boolean(workflow.activeVersionId);
 }
 
-function blank(): DeskState {
+function blank(registered: TradeFlow[]): DeskState {
   const { missing, baseUrl } = config();
-  const flowCards: FlowState[] = flows.map((flow) => {
+  const flowCards: FlowState[] = registered.map((flow) => {
     const exchange = exchangeById(flow.exchangeId);
+    const pinned = flow.workflowIdEnv ? (process.env[flow.workflowIdEnv] || "").trim() : "";
     return {
       id: flow.id,
       name: flow.name,
@@ -246,13 +248,14 @@ function blank(): DeskState {
       kind: flow.kind,
       engine: flow.engine,
       summary: flow.summary,
-      workflowId: (process.env[flow.workflowIdEnv] || "").trim() || null,
+      workflowId: pinned || null,
       published: null,
       maxPositions: flow.maxPositions,
       openPct: alertDefaults.openPct,
       closePct: alertDefaults.closePct,
-      webhookUrl: flow.kind === "alert" ? alertWebhookUrl(baseUrl) : null,
+      webhookUrl: flow.kind === "alert" ? alertWebhookUrl(baseUrl, flow.webhookPath) : null,
       webhookTokenSet: flow.kind === "alert" && Boolean((process.env.TRADINGVIEW_WEBHOOK_TOKEN || "").trim()),
+      removable: !flow.seed,
       equityQuote: null,
       dayPnlPct: null,
       asOf: null,
@@ -275,13 +278,43 @@ function blank(): DeskState {
   };
 }
 
+async function ensureOrbitCopy(flow: TradeFlow): Promise<string> {
+  const existing = await flowWorkflowId(flow.id);
+  if (existing) return existing;
+  const sourceId = (process.env.N8N_WORKFLOW_ID || "").trim();
+  if (!sourceId) return "";
+  const response = await n8n(`/workflows/${sourceId}`);
+  if (!response.ok) return "";
+  const live = (await response.json()) as Record<string, unknown>;
+  const copy = copyOrbitWorkflow(live, flow.name, flow.webhookPath, crypto.randomUUID());
+  if (!copy) return "";
+  const created = await n8n("/workflows", { method: "POST", body: JSON.stringify(copy) });
+  if (!created.ok) return "";
+  const body = (await created.json()) as Record<string, unknown>;
+  const id = typeof body.id === "string" ? body.id : "";
+  if (!id || id === sourceId) return "";
+  await saveFlowWorkflowId(flow.id, id, flow.maxPositions);
+  return id;
+}
+
+async function orbitWorkflowId(flow: TradeFlow): Promise<string> {
+  if (flow.seed) return (process.env.N8N_WORKFLOW_ID || "").trim();
+  return ensureOrbitCopy(flow);
+}
+
 export async function loadDesk(): Promise<DeskState> {
-  const state = blank();
+  const registered = await listDeskFlows();
+  const state = blank(registered);
   const books = new Map<string, StaticBook | null>();
   if (state.configured) {
-    for (const flow of flows) {
+    for (const flow of registered) {
       if (flow.kind !== "orbit") continue;
-      const workflowId = process.env[flow.workflowIdEnv] || "";
+      const workflowId = await orbitWorkflowId(flow);
+      if (!workflowId) {
+        state.error = state.error || (flow.seed ? `Could not fetch ${flow.name}. Check the API key and the workflow id.` : `Could not copy the Orbit workflow for ${flow.name}.`);
+        books.set(flow.id, null);
+        continue;
+      }
       try {
         const workflowResponse = await n8n(`/workflows/${workflowId}`);
         if (!workflowResponse.ok) {
@@ -291,9 +324,12 @@ export async function loadDesk(): Promise<DeskState> {
         }
         const workflow = (await workflowResponse.json()) as Record<string, unknown>;
         const card = state.flows.find((item) => item.id === flow.id);
-        if (card) card.published = publishedFrom(workflow);
+        if (card) {
+          card.published = publishedFrom(workflow);
+          card.workflowId = workflowId;
+        }
         books.set(flow.id, bookFrom(workflow));
-        const limitError = await alignLimit(flow, workflow, card);
+        const limitError = await alignLimit(flow, workflow, card, undefined, workflowId);
         if (limitError) state.error = state.error || limitError;
         const syncError = await syncExecutions(workflowId, flow.id);
         if (syncError) state.error = syncError;
@@ -312,7 +348,7 @@ export async function loadDesk(): Promise<DeskState> {
   }
 
   const linkedByFlow = new Map<string, string>();
-  for (const flow of flows) {
+  for (const flow of registered) {
     try {
       linkedByFlow.set(flow.id, await flowExchange(flow.id, flow.exchangeId, flow.maxPositions));
     } catch (error) {
@@ -322,7 +358,7 @@ export async function loadDesk(): Promise<DeskState> {
   }
 
   const drafts = [];
-  for (const flow of flows) {
+  for (const flow of registered) {
     const slice = state.analyses.filter((item) => (item.flowId || defaultFlow().id) === flow.id);
     const linked = linkedByFlow.get(flow.id) || flow.exchangeId;
     const derived = deriveDesk({ flow: { ...flow, exchangeId: linked }, decisions: slice, book: books.get(flow.id) ?? null });
@@ -360,7 +396,7 @@ export async function loadDesk(): Promise<DeskState> {
   state.dayPnlPct = newest?.dayPnlPct ?? null;
   state.asOf = newest?.asOf ?? state.analyses[0]?.startedAt ?? null;
   state.wealth = await loadWealth(state.equityQuote);
-  for (const flow of flows) {
+  for (const flow of registered) {
     const card = state.flows.find((item) => item.id === flow.id);
     if (!card) continue;
     try {
@@ -393,17 +429,20 @@ export async function loadDesk(): Promise<DeskState> {
     card.closePct = exchange.closePct;
   }
   if (state.configured) {
-    try {
-      const synced = await syncAlertWorkflow();
-      const card = state.flows.find((item) => item.kind === "alert");
-      if (card) {
-        card.workflowId = synced.workflowId || card.workflowId;
-        if (synced.published !== null) card.published = synced.published;
+    for (const flow of registered) {
+      if (flow.kind !== "alert") continue;
+      try {
+        const synced = await syncAlertFlow(flow);
+        const card = state.flows.find((item) => item.id === flow.id);
+        if (card) {
+          card.workflowId = synced.workflowId || card.workflowId;
+          if (synced.published !== null) card.published = synced.published;
+        }
+        if (synced.error) state.error = state.error || synced.error;
+        if (synced.notice) state.notice = synced.notice;
+      } catch (error) {
+        state.error = state.error || (error instanceof Error ? error.message : `Could not update ${flow.name}.`);
       }
-      if (synced.error) state.error = state.error || synced.error;
-      if (synced.notice) state.notice = synced.notice;
-    } catch (error) {
-      state.error = state.error || (error instanceof Error ? error.message : "Could not update the TradingView flow.");
     }
   }
   return state;
@@ -425,7 +464,7 @@ async function writeWorkflow(workflowId: string, workflow: Record<string, unknow
   });
 }
 
-async function alignLimit(flow: TradeFlow, workflow: Record<string, unknown>, card: FlowState | undefined, override?: number): Promise<string | null> {
+async function alignLimit(flow: TradeFlow, workflow: Record<string, unknown>, card: FlowState | undefined, override: number | undefined, workflowId: string): Promise<string | null> {
   const live = readPositionLimit(workflow);
   const wanted = override ?? (databaseUrl() ? await flowLimit(flow.id, flow.maxPositions) : live ?? flow.maxPositions);
   if (card) card.maxPositions = wanted;
@@ -435,7 +474,6 @@ async function alignLimit(flow: TradeFlow, workflow: Record<string, unknown>, ca
   if (!applied.found) return `${flow.name} has no position limit on its desk config.`;
   if (!applied.changed) return null;
   const wasOn = publishedFrom(workflow);
-  const workflowId = process.env[flow.workflowIdEnv] || "";
   const put = await writeWorkflow(workflowId, workflow);
   if (!put.ok) {
     if (card && live !== null) card.maxPositions = live;
@@ -450,8 +488,13 @@ async function alignLimit(flow: TradeFlow, workflow: Record<string, unknown>, ca
   return null;
 }
 
+async function findDeskFlow(flowId: string): Promise<TradeFlow | undefined> {
+  const registered = await listDeskFlows();
+  return registered.find((flow) => flow.id === flowId);
+}
+
 export async function setFlowLimit(flowId: string, raw: unknown): Promise<DeskState> {
-  const flow = flowById(flowId);
+  const flow = await findDeskFlow(flowId);
   const maxPositions = parsePositionLimit(raw);
   if (!flow || flow.kind === "alert" || maxPositions === null) {
     const state = await loadDesk();
@@ -466,14 +509,15 @@ export async function setFlowLimit(flowId: string, raw: unknown): Promise<DeskSt
   }
   await saveFlowLimit(flow.id, maxPositions);
   if (!databaseUrl()) {
-    const response = await n8n(`/workflows/${process.env[flow.workflowIdEnv] || ""}`);
+    const workflowId = await orbitWorkflowId(flow);
+    const response = await n8n(`/workflows/${workflowId}`);
     if (!response.ok) {
       const state = await loadDesk();
       state.error = `Could not fetch ${flow.name} (${response.status}).`;
       return state;
     }
     const workflow = (await response.json()) as Record<string, unknown>;
-    const error = await alignLimit(flow, workflow, undefined, maxPositions);
+    const error = await alignLimit(flow, workflow, undefined, maxPositions, workflowId);
     const state = await loadDesk();
     if (error) state.error = error;
     const card = state.flows.find((item) => item.id === flow.id);
@@ -484,7 +528,7 @@ export async function setFlowLimit(flowId: string, raw: unknown): Promise<DeskSt
 }
 
 export async function setFlowExchange(flowId: string, raw: unknown): Promise<DeskState> {
-  const flow = flowById(flowId);
+  const flow = await findDeskFlow(flowId);
   const exchangeId = parseExchangeId(raw);
   if (!flow || !exchangeId) {
     const state = await loadDesk();
@@ -521,7 +565,7 @@ export async function setAlertPercents(exchangeId: unknown, openRaw: unknown, cl
 }
 
 export async function setFlowPublished(flowId: string, active: boolean): Promise<DeskState> {
-  const flow = flowById(flowId);
+  const flow = await findDeskFlow(flowId);
   const { missing } = config();
   if (!flow) {
     const state = await loadDesk();
@@ -534,15 +578,22 @@ export async function setFlowPublished(flowId: string, active: boolean): Promise
     return state;
   }
 
-  let workflowId = process.env[flow.workflowIdEnv] || "";
+  let workflowId = "";
   if (flow.kind === "alert") {
-    const synced = await syncAlertWorkflow();
+    const synced = await syncAlertFlow(flow);
     if (!synced.workflowId) {
       const state = await loadDesk();
-      state.error = synced.error || "The TradingView flow is not in n8n yet.";
+      state.error = synced.error || `${flow.name} is not in n8n yet.`;
       return state;
     }
     workflowId = synced.workflowId;
+  } else {
+    workflowId = await orbitWorkflowId(flow);
+    if (!workflowId) {
+      const state = await loadDesk();
+      state.error = `Could not copy the Orbit workflow for ${flow.name}.`;
+      return state;
+    }
   }
   const path = active ? "publish" : "unpublish";
   let response = await n8n(`/workflows/${workflowId}/${path}`, { method: "POST", body: "{}" });
@@ -559,7 +610,7 @@ export async function setFlowPublished(flowId: string, active: boolean): Promise
 }
 
 export async function runFlow(flowId: string): Promise<DeskState> {
-  const flow = flowById(flowId);
+  const flow = await findDeskFlow(flowId);
   const { baseUrl, missing } = config();
   const token = flow && flow.kind === "orbit" ? process.env[flow.tokenEnv] || "" : "";
   if (!flow || flow.kind === "alert" || missing.length || !token) {
@@ -593,4 +644,62 @@ export async function runFlow(flowId: string): Promise<DeskState> {
   state.error = status >= 200 && status < 300 ? null : `n8n did not take the run (${status}).`;
   state.notice = state.error ? null : "Round started. The page fills in a minute or two.";
   return state;
+}
+
+export async function createDeskFlow(kindRaw: unknown, exchangeRaw: unknown, nameRaw: unknown): Promise<DeskState> {
+  const kind = parseFlowKind(kindRaw);
+  const exchangeId = parseExchangeId(exchangeRaw);
+  const registered = await listDeskFlows();
+  const fallback = nextFlowName(kind || "alert", registered.map((flow) => flow.name));
+  const name = parseFlowName(nameRaw, fallback);
+  if (!kind || !exchangeId || !name) {
+    const state = await loadDesk();
+    state.error = "Pick Orbit or TradingView, an exchange, and a short name.";
+    return state;
+  }
+  if (registered.filter((flow) => flow.kind === kind).length >= flowCap) {
+    const state = await loadDesk();
+    state.error = kind === "alert" ? `There are already ${flowCap} TradingView flows.` : `There are already ${flowCap} Orbit flows.`;
+    return state;
+  }
+  if (registered.some((flow) => flow.name.toLowerCase() === name.toLowerCase())) {
+    const state = await loadDesk();
+    state.error = "That name is already a flow.";
+    return state;
+  }
+  const { missing } = config();
+  if (missing.length) {
+    const state = await loadDesk();
+    state.error = "Fill in the missing values in .env.local first.";
+    return state;
+  }
+  await insertDeskFlow(customFlow({ id: newFlowId(kind), name, kind, exchangeId }));
+  return loadDesk();
+}
+
+export async function removeDeskFlow(flowId: string): Promise<DeskState> {
+  const flow = await findDeskFlow(flowId);
+  if (!flow || isSeedFlow(flow.id)) {
+    const state = await loadDesk();
+    state.error = !flow ? "Unknown flow." : "The original Orbit and TradingView flows stay.";
+    return state;
+  }
+  const { missing } = config();
+  if (missing.length) {
+    const state = await loadDesk();
+    state.error = "Fill in the missing values in .env.local first.";
+    return state;
+  }
+  const workflowId = (await flowWorkflowId(flow.id)) || "";
+  const originals = new Set([(process.env.N8N_WORKFLOW_ID || "").trim(), (process.env.TRADINGVIEW_WORKFLOW_ID || "").trim()].filter(Boolean));
+  if (workflowId && !originals.has(workflowId)) {
+    const response = await n8n(`/workflows/${workflowId}`, { method: "DELETE" });
+    if (!response.ok && response.status !== 404) {
+      const state = await loadDesk();
+      state.error = `Could not remove the n8n workflow for ${flow.name} (${response.status}).`;
+      return state;
+    }
+  }
+  await deleteDeskFlow(flow.id);
+  return loadDesk();
 }

@@ -345,15 +345,17 @@ function createAlertRuntime(crypto) {
     var exchangeId = String(config && config.exchangeId || "");
     var openPct = config ? config.openPct : null;
     var closePct = config ? config.closePct : null;
+    var flowId = String(config && config.flowId || "");
     var flowLinks = parseJson(config && config.flows);
-    if (flowLinks && flowLinks.tradingview) exchangeId = String(flowLinks.tradingview);
+    if (flowLinks && !flowId && flowLinks.tradingview) exchangeId = String(flowLinks.tradingview);
+    else if (flowLinks && flowId && flowLinks[flowId]) exchangeId = String(flowLinks[flowId]);
     var table = parseJson(config && config.percents);
     var row = table && exchangeId ? table[exchangeId] : null;
     if (row) {
       openPct = row.openPct;
       closePct = row.closePct;
     }
-    return { token: config && config.token, exchangeId: exchangeId, openPct: openPct, closePct: closePct };
+    return { token: config && config.token, flowId: flowId, exchangeId: exchangeId, openPct: openPct, closePct: closePct };
   }
 
   async function handle(raw, config, keys, fetchImpl, nonce) {

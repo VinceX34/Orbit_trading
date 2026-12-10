@@ -8,7 +8,7 @@ import { positionLimit } from "@/lib/flow-limit";
 import { exchanges } from "@/lib/flows";
 import type { FlowState } from "@/lib/types";
 
-export function ExchangeLink({ flowId, value, disabled, kind }: { flowId: string; value: string; disabled: boolean; kind: FlowState["kind"] }) {
+export function ExchangeLink({ flowId, value, disabled, kind, copied }: { flowId: string; value: string; disabled: boolean; kind: FlowState["kind"]; copied?: boolean }) {
   const { setExchange, busyFlow } = useDesk();
   const fieldId = useId();
   const noteId = `${fieldId}-note`;
@@ -43,7 +43,7 @@ export function ExchangeLink({ flowId, value, disabled, kind }: { flowId: string
         Save
       </button>
       <span id={noteId} className="basis-full text-xs leading-5 text-muted">
-        {kind === "alert" ? "TradingView sends orders to the saved exchange." : "Orbit orders stay on the Kraken workflow."}
+        {kind === "alert" ? "TradingView sends orders to the saved exchange." : copied ? "Saved on this flow. This copy keeps Orbit's orders and the risk gate." : "Orbit orders stay on the Kraken workflow."}
       </span>
     </form>
   );
@@ -112,8 +112,37 @@ function OpenLimit({ flowId, value, disabled }: { flowId: string; value: number;
   );
 }
 
+function StartFlow() {
+  const { state, busyFlow, startFlow } = useDesk();
+  const [name, setName] = useState("");
+  const [exchangeId, setExchangeId] = useState("kraken");
+  const disabled = !state?.configured || Boolean(busyFlow);
+  return (
+    <form className="surface mb-5 p-4" onSubmit={(event) => event.preventDefault()}>
+      <h2 className="text-sm font-semibold">Start a flow</h2>
+      <p className="mt-1 text-sm leading-6 text-muted">Each one is its own n8n workflow, linked to the exchange you pick. TradingView gets its own webhook. A new Orbit flow copies the current Orbit workflow, orders and risk gate included, and does not rewrite them. Pulling live alerts from TradingView comes later.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <label className="text-xs text-muted" htmlFor="new-flow-name">Name</label>
+        <input id="new-flow-name" value={name} disabled={disabled} placeholder="Optional" onChange={(event) => setName(event.target.value)} className="desk-field w-40" />
+        <label className="text-xs text-muted" htmlFor="new-flow-exchange">Exchange</label>
+        <select id="new-flow-exchange" value={exchangeId} disabled={disabled} onChange={(event) => setExchangeId(event.target.value)} className="desk-field">
+          {exchanges.map((exchange) => (
+            <option key={exchange.id} value={exchange.id}>{exchange.name}</option>
+          ))}
+        </select>
+        <button type="button" disabled={disabled} onClick={() => void startFlow("alert", exchangeId, name)} className="desk-button desk-button-primary">
+          {busyFlow === "create" ? "Wait" : "Start TradingView"}
+        </button>
+        <button type="button" disabled={disabled} onClick={() => void startFlow("orbit", exchangeId, name)} className="desk-button">
+          {busyFlow === "create" ? "Wait" : "Start Orbit"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function FlowList({ compact }: { compact?: boolean }) {
-  const { state, busyFlow, setFlow, runFlow } = useDesk();
+  const { state, busyFlow, setFlow, runFlow, removeFlow } = useDesk();
   if (!state) return <p className="text-sm text-muted">Loading the desk…</p>;
   const grouped = state.exchanges
     .map((exchange) => ({
@@ -159,9 +188,15 @@ export function FlowList({ compact }: { compact?: boolean }) {
                     value={flow.exchangeId}
                     disabled={!state.configured || busy}
                     kind={flow.kind}
+                    copied={flow.removable && flow.kind === "orbit"}
                   />
                   {compact || flow.kind === "alert" ? null : <OpenLimit key={`${flow.id}-${flow.maxPositions}`} flowId={flow.id} value={flow.maxPositions} disabled={!state.configured || busy} />}
                   {compact || flow.kind !== "alert" ? null : <AlertNote flow={flow} />}
+                  {compact || !flow.removable ? null : (
+                    <button type="button" disabled={!state.configured || busy} onClick={() => void removeFlow(flow.id)} className="desk-button mt-3 mr-2">
+                      Remove
+                    </button>
+                  )}
                   {compact || flow.kind !== "orbit" ? null : (
                     <button
                       type="button"
@@ -186,6 +221,7 @@ export function FlowsPage() {
   return (
     <>
       <PageTitle title="Flows" eyebrow="Automation" />
+      <StartFlow />
       <FlowList />
     </>
   );

@@ -180,6 +180,7 @@ export type FlowState = {
   closePct: number;
   webhookUrl: string | null;
   webhookTokenSet: boolean;
+  removable: boolean;
   equityQuote: number | null;
   dayPnlPct: number | null;
   asOf: string | null;

@@ -24,7 +24,7 @@ function active(pathname: string, href: string): boolean {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { state } = useDesk();
+  const { state, refresh, refreshing, busyFlow } = useDesk();
   const current = links.find((link) => active(pathname, link.href));
 
   return (
@@ -65,7 +65,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Icon name="chevron" size={14} />
               <span>{current?.label}</span>
             </div>
-            <ThemeControl compact />
+            <div className="flex items-center gap-2">
+              {pathname === "/agents" ? null : (
+                <button type="button" className="desk-button" onClick={() => void refresh()} disabled={refreshing || Boolean(busyFlow)}>
+                  {refreshing ? "Refreshing" : "Refresh"}
+                </button>
+              )}
+              <ThemeControl compact />
+            </div>
           </div>
         </header>
         <main id="desk-content" tabIndex={-1} className="desk-content">
