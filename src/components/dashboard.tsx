@@ -29,14 +29,14 @@ export function Dashboard() {
       />
       {state ? (
         <>
-          <section className="portfolio-hero" aria-labelledby="portfolio-balance-title">
+          <section className="surface portfolio-hero" aria-labelledby="portfolio-balance-title">
             <div className="min-w-0">
               <h2 id="portfolio-balance-title" className="mb-1.5 flex items-center gap-2"><Icon name="wallet" size={17} /> Portfolio balance</h2>
               <p className="portfolio-value"><span>{balance === "—" ? balance : `€${balance}`}</span><small>EUR</small></p>
             </div>
             <dl className="portfolio-stats">
               <div><dt>Total in USDC</dt><dd>{formatUsdc(state.wealth.usdc)}</dd></div>
-              <div><dt title="Since midnight in Amsterdam">Orbit P&amp;L today</dt><dd className={pnl && pnl > 0 ? "positive" : pnl && pnl < 0 ? "negative" : undefined}>{formatPct(state.dayPnlPct)}</dd></div>
+              <div><dt title="Since midnight in Amsterdam">Orbit P&amp;L today</dt><dd className={pnl && pnl > 0 ? "text-up" : pnl && pnl < 0 ? "text-down" : undefined}>{formatPct(state.dayPnlPct)}</dd></div>
               <div><dt>Open positions</dt><dd>{state.positions.length}</dd></div>
             </dl>
           </section>
