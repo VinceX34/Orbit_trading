@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useDesk } from "@/components/desk-provider";
 import { FlowList } from "@/components/flows-view";
 import { LatestAnalysis } from "@/components/analysis-view";
-import { OrbitArt } from "@/components/orbit-art";
 import { Icon } from "@/components/orbit-icons";
 import { PositionTable } from "@/components/positions-view";
 import { PageTitle, Panel } from "@/components/ui";
@@ -31,16 +30,15 @@ export function Dashboard() {
       {state ? (
         <>
           <section className="portfolio-hero" aria-labelledby="portfolio-balance-title">
-            <OrbitArt />
             <div className="min-w-0">
               <h2 id="portfolio-balance-title" className="mb-1.5 flex items-center gap-2"><Icon name="wallet" size={17} /> Portfolio balance</h2>
               <p className="portfolio-value"><span>{balance === "—" ? balance : `€${balance}`}</span><small>EUR</small></p>
-              <dl className="portfolio-stats">
-                <div><dt>Total in USDC</dt><dd>{formatUsdc(state.wealth.usdc)}</dd></div>
-                <div><dt title="Since midnight in Amsterdam">Orbit P&amp;L today</dt><dd className={pnl && pnl > 0 ? "positive" : pnl && pnl < 0 ? "negative" : undefined}>{formatPct(state.dayPnlPct)}</dd></div>
-                <div><dt>Open positions</dt><dd>{state.positions.length}</dd></div>
-              </dl>
             </div>
+            <dl className="portfolio-stats">
+              <div><dt>Total in USDC</dt><dd>{formatUsdc(state.wealth.usdc)}</dd></div>
+              <div><dt title="Since midnight in Amsterdam">Orbit P&amp;L today</dt><dd className={pnl && pnl > 0 ? "positive" : pnl && pnl < 0 ? "negative" : undefined}>{formatPct(state.dayPnlPct)}</dd></div>
+              <div><dt>Open positions</dt><dd>{state.positions.length}</dd></div>
+            </dl>
           </section>
           <section aria-labelledby="dashboard-exchanges">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">

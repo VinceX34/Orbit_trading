@@ -130,30 +130,34 @@ html[data-theme="dark"] .exchange-mark[data-exchange="bitvavo"] { color: #a4c7ff
 html[data-theme="dark"] .exchange-mark[data-exchange="okx"] { color: #eeedf8; background: #343447; }
 
 .portfolio-hero {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
   display: grid;
   align-items: center;
-  min-height: 15.75rem;
+  gap: clamp(1rem, 2vw, 1.65rem);
   margin-bottom: 1.75rem;
-  padding: clamp(1.25rem, 3.4vw, 2rem);
+  padding: clamp(1.25rem, 2.8vw, 1.85rem);
   border: 1px solid #6b50b3;
   border-radius: 1.25rem;
   color: #faf8ff;
-  background: radial-gradient(ellipse at 87% 35%, #6843c6 0%, #442581 41%, transparent 73%), linear-gradient(110deg, #221542, #352065 80%);
+  background: linear-gradient(110deg, #221542, #472985);
   box-shadow: 0 10px 24px #321f6e2b;
 }
-html[data-theme="dark"] .portfolio-hero { background: radial-gradient(ellipse at 87% 35%, #5b3bb2 0%, #352362 43%, transparent 73%), linear-gradient(110deg, #20173c, #302052 80%); }
+html[data-theme="dark"] .portfolio-hero { background: linear-gradient(110deg, #20173c, #392561); }
 .portfolio-hero h2 { font-size: .92rem; font-weight: 620; color: #e8defc; }
-.portfolio-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .62rem; font-size: clamp(2.3rem, 5vw, 4.25rem); font-weight: 660; line-height: 1.08; letter-spacing: -.062em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.portfolio-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .62rem; font-size: clamp(2.3rem, 4.4vw, 4.25rem); font-weight: 660; line-height: 1.08; letter-spacing: -.062em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.portfolio-value > span { min-width: 0; }
 .portfolio-value small { color: #e5d7ff; font-size: .8rem; font-weight: 650; letter-spacing: .08em; }
-.portfolio-stats { display: flex; flex-wrap: wrap; gap: .8rem clamp(1.25rem, 4vw, 3.4rem); margin-top: 1.3rem; }
+.portfolio-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(.5rem, 2vw, 1.5rem);
+  border-block-start: 1px solid #e8defc45;
+  padding-block-start: 1rem;
+}
+.portfolio-stats > div { display: flex; min-width: 0; flex-direction: column; justify-content: space-between; }
 .portfolio-stats dt { font-size: .72rem; color: #e0d4f4; }
-.portfolio-stats dd { margin-top: .14rem; font-size: 1.07rem; font-weight: 640; font-variant-numeric: tabular-nums; }
+.portfolio-stats dd { margin-top: .28rem; font-size: clamp(.95rem, 2vw, 1.28rem); font-weight: 640; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .portfolio-stats .positive { color: #a0f1d5; }
 .portfolio-stats .negative { color: #ffc0d1; }
-.orbit-art { position: absolute; z-index: -1; inset: 50% -23% auto auto; translate: 0 -50%; width: 99%; min-width: 22rem; height: auto; opacity: .46; pointer-events: none; }
 .exchange-grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr)); }
 .exchange-card { padding: 1rem; }
 .exchange-amounts { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .45rem; margin-top: .85rem; padding-top: .75rem; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
@@ -180,7 +184,6 @@ html[data-theme="dark"] .portfolio-hero { background: radial-gradient(ellipse at
 @media (min-width: 40rem) {
   .desk-nav { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .desk-content { padding-inline: 1.5rem; }
-  .orbit-art { inset-inline-end: -8%; width: 65%; opacity: .82; }
 }
 
 @media (min-width: 54rem) {
@@ -200,9 +203,13 @@ html[data-theme="dark"] .portfolio-hero { background: radial-gradient(ellipse at
   .desk-content { padding: 2rem clamp(1.5rem, 3vw, 3rem) 4rem; }
 }
 
+@media (min-width: 60rem) {
+  .portfolio-hero { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+  .portfolio-stats { border-block-start: 0; border-inline-start: 1px solid #e8defc45; padding-block-start: 0; padding-inline-start: clamp(1rem, 2.2vw, 2rem); }
+}
+
 @media (min-width: 68rem) {
   .dashboard-activity { grid-template-columns: 1.25fr 1fr; }
-  .orbit-art { inset-inline-end: 0; width: 56%; opacity: 1; }
 }
 
 @media (forced-colors: active) {
