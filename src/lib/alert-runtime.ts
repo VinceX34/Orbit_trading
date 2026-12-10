@@ -335,7 +335,29 @@ function createAlertRuntime(crypto) {
     return { method: "POST", path: "/api/v5/trade/order", body: JSON.stringify(okx), nonce: nonce };
   }
 
+  function parseJson(value) {
+    if (!value) return null;
+    if (typeof value === "object") return value;
+    try { return JSON.parse(String(value)); } catch (error) { return null; }
+  }
+
+  function deskConfig(config) {
+    var exchangeId = String(config && config.exchangeId || "");
+    var openPct = config ? config.openPct : null;
+    var closePct = config ? config.closePct : null;
+    var flowLinks = parseJson(config && config.flows);
+    if (flowLinks && flowLinks.tradingview) exchangeId = String(flowLinks.tradingview);
+    var table = parseJson(config && config.percents);
+    var row = table && exchangeId ? table[exchangeId] : null;
+    if (row) {
+      openPct = row.openPct;
+      closePct = row.closePct;
+    }
+    return { token: config && config.token, exchangeId: exchangeId, openPct: openPct, closePct: closePct };
+  }
+
   async function handle(raw, config, keys, fetchImpl, nonce) {
+    config = deskConfig(config);
     var payload = payloadOf(raw);
     if (!tokenOk(payload.token, config && config.token)) return result(false, "Rejected.");
     var symbol = symbolFromTicker(payload.symbol || payload.ticker || payload.pair);

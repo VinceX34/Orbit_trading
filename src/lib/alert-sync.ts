@@ -1,5 +1,5 @@
 import { alertWorkflowName, buildAlertWorkflow, krakenTableId, sameAlertWorkflow } from "./alert-workflow";
-import { flowById } from "./flows";
+import { exchanges, flowById, flows } from "./flows";
 import { exchangePercents, flowExchange, flowWorkflowId, saveFlowWorkflowId } from "./store";
 
 type SyncResult = {
@@ -119,8 +119,10 @@ export async function syncAlertWorkflow(): Promise<SyncResult> {
   if (!flow) return { workflowId: null, published: null, error: "Unknown flow.", notice: null };
   const empty = { workflowId: null, published: null, error: null, notice: null };
   if (!process.env.N8N_API_KEY) return empty;
-  const exchangeId = await flowExchange(flow.id, flow.exchangeId, flow.maxPositions);
-  const percents = await exchangePercents(exchangeId);
+  const links: Record<string, string> = {};
+  for (const item of flows) links[item.id] = await flowExchange(item.id, item.exchangeId, item.maxPositions);
+  const percents: Record<string, { openPct: number; closePct: number }> = {};
+  for (const exchange of exchanges) percents[exchange.id] = await exchangePercents(exchange.id);
   const token = process.env.TRADINGVIEW_WEBHOOK_TOKEN?.trim() || "";
   const pinned = process.env.TRADINGVIEW_WORKFLOW_ID?.trim() || "";
   const stored = pinned || (await flowWorkflowId(flow.id)) || "";
@@ -148,7 +150,7 @@ export async function syncAlertWorkflow(): Promise<SyncResult> {
     }
   }
   const tables = await tableIds(live);
-  const desired = buildAlertWorkflow({ token, exchangeId, openPct: percents.openPct, closePct: percents.closePct, tables: tables.tables });
+  const desired = buildAlertWorkflow({ token, flows: links, percents, tables: tables.tables });
   if (!workflowId) {
     const created = await n8n("/workflows", { method: "POST", body: JSON.stringify(desired) });
     if (!created.ok) return { workflowId: null, published: null, error: `Could not create the TradingView flow (${created.status}). The API key needs workflow:create.`, notice: tables.notice };

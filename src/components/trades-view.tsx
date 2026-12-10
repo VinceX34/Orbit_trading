@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useDesk } from "@/components/desk-provider";
+import { ExchangeLink } from "@/components/flows-view";
 import { Empty, PageTitle, sideClass } from "@/components/ui";
 import { analysisHref, analysisLabel, formatPct, formatPrice, formatR, formatWhen } from "@/lib/format";
 import type { Decision } from "@/lib/types";
@@ -17,6 +18,24 @@ export function TradesPage() {
   return (
     <>
       <PageTitle title="Trade log" lede="Each fill gets a number. The analysis id is the round that opened it, and the round that closed it when there is one." />
+      <section className="mb-6 rounded-lg border border-line bg-elev p-4">
+        <h2 className="text-sm font-medium">Exchange</h2>
+        <p className="mt-1 text-sm leading-6 text-muted">Each flow hangs on one exchange. The choice is saved on the flow, and TradingView follows it.</p>
+        <ul className="mt-2 space-y-2">
+          {state.flows.map((flow) => (
+            <li key={flow.id}>
+              <p className="text-sm font-medium">{flow.name}</p>
+              <ExchangeLink
+                key={`${flow.id}-${flow.exchangeId}`}
+                flowId={flow.id}
+                value={flow.exchangeId}
+                disabled={!state.configured}
+                hint={flow.kind === "alert" ? "TradingView sends the order to this exchange." : "Saved on this flow. Orbit orders stay on the Kraken workflow."}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
       {state.trades.length === 0 ? (
         <Empty>No trades yet.</Empty>
       ) : (

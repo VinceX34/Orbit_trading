@@ -311,10 +311,21 @@ export async function loadDesk(): Promise<DeskState> {
     state.error = state.error || (error instanceof Error ? error.message : "Could not read the log.");
   }
 
+  const linkedByFlow = new Map<string, string>();
+  for (const flow of flows) {
+    try {
+      linkedByFlow.set(flow.id, await flowExchange(flow.id, flow.exchangeId, flow.maxPositions));
+    } catch (error) {
+      linkedByFlow.set(flow.id, flow.exchangeId);
+      state.error = state.error || (error instanceof Error ? error.message : "Could not read the flow exchange.");
+    }
+  }
+
   const drafts = [];
   for (const flow of flows) {
     const slice = state.analyses.filter((item) => (item.flowId || defaultFlow().id) === flow.id);
-    const derived = deriveDesk({ flow, decisions: slice, book: books.get(flow.id) ?? null });
+    const linked = linkedByFlow.get(flow.id) || flow.exchangeId;
+    const derived = deriveDesk({ flow: { ...flow, exchangeId: linked }, decisions: slice, book: books.get(flow.id) ?? null });
     drafts.push(...derived.trades);
     state.positions.push(...derived.positions);
     state.resting.push(...derived.resting);
@@ -353,7 +364,7 @@ export async function loadDesk(): Promise<DeskState> {
     const card = state.flows.find((item) => item.id === flow.id);
     if (!card) continue;
     try {
-      const linked = await flowExchange(flow.id, flow.exchangeId, flow.maxPositions);
+      const linked = linkedByFlow.get(flow.id) || flow.exchangeId;
       const exchange = exchangeById(linked);
       card.exchangeId = linked;
       if (exchange) {

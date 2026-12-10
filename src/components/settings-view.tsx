@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { useDesk } from "@/components/desk-provider";
+import { ExchangeLink } from "@/components/flows-view";
 import { PageTitle } from "@/components/ui";
 import { applyTheme, currentTheme, type ThemeChoice } from "@/lib/theme";
 import { parsePercent } from "@/lib/percents";
@@ -70,6 +71,19 @@ export function SettingsPage() {
             </button>
           ))}
         </div>
+      </section>
+      <section className="mt-4 rounded-lg border border-line bg-elev p-4">
+        <h2 className="text-sm font-medium">Alerts</h2>
+        <p className="mt-1 text-sm leading-6 text-muted">TradingView hangs on the exchange saved on that flow. Kraken, Bitvavo or OKX. The open and close percents below belong to the exchange.</p>
+        <ul className="mt-2">
+          {(state?.flows || [])
+            .filter((flow) => flow.kind === "alert")
+            .map((flow) => (
+              <li key={flow.id}>
+                <ExchangeLink key={`${flow.id}-${flow.exchangeId}`} flowId={flow.id} value={flow.exchangeId} disabled={!state?.configured} hint="TradingView sends the order to this exchange. Saved on this flow." />
+              </li>
+            ))}
+        </ul>
       </section>
       <section className="mt-4 rounded-lg border border-line bg-elev p-4">
         <h2 className="text-sm font-medium">Exchanges</h2>

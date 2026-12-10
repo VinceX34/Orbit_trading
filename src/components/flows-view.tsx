@@ -7,7 +7,7 @@ import { positionLimit } from "@/lib/flow-limit";
 import { exchanges } from "@/lib/flows";
 import type { FlowState } from "@/lib/types";
 
-function ExchangeLink({ flowId, value, disabled, hint }: { flowId: string; value: string; disabled: boolean; hint: string }) {
+export function ExchangeLink({ flowId, value, disabled, hint }: { flowId: string; value: string; disabled: boolean; hint: string }) {
   const { setExchange, busyFlow } = useDesk();
   const [draft, setDraft] = useState(value);
   const ready = draft !== value && exchanges.some((exchange) => exchange.id === draft);
@@ -139,15 +139,13 @@ export function FlowList({ compact }: { compact?: boolean }) {
                       <Switch on={on} disabled={!state.configured || busy || flow.published === null} label={`${flow.name} ${on ? "on" : "off"}`} onClick={() => void setFlow(flow.id, !on)} />
                     </div>
                   </div>
-                  {compact ? null : (
-                    <ExchangeLink
-                      key={`${flow.id}-${flow.exchangeId}`}
-                      flowId={flow.id}
-                      value={flow.exchangeId}
-                      disabled={!state.configured || busy}
-                      hint={flow.kind === "alert" ? "TradingView sends the order to this exchange." : "Saved for this flow. Orbit orders stay on the Kraken workflow."}
-                    />
-                  )}
+                  <ExchangeLink
+                    key={`${flow.id}-${flow.exchangeId}`}
+                    flowId={flow.id}
+                    value={flow.exchangeId}
+                    disabled={!state.configured || busy}
+                    hint={compact ? "Saved on this flow." : flow.kind === "alert" ? "TradingView sends the order to this exchange." : "Saved for this flow. Orbit orders stay on the Kraken workflow."}
+                  />
                   {compact || flow.kind === "alert" ? null : <OpenLimit key={`${flow.id}-${flow.maxPositions}`} flowId={flow.id} value={flow.maxPositions} disabled={!state.configured || busy} />}
                   {compact || flow.kind !== "alert" ? null : <AlertNote flow={flow} />}
                   {compact || flow.kind !== "orbit" ? null : (
@@ -175,7 +173,7 @@ export function FlowsPage() {
     <>
       <PageTitle
         title="Flows"
-        lede="A flow is an n8n workflow linked to one exchange. TradingView alerts use that link, and the open and close percents on Settings. Orbit keeps its own orders and its own position limit."
+        lede="A flow is an n8n workflow linked to one exchange. Choose Kraken, Bitvavo or OKX here, on the trade log, and with the alerts. The choice is saved on the flow. TradingView sends the order there. Orbit keeps its own orders and its own position limit."
       />
       <FlowList />
     </>

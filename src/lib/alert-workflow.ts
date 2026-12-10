@@ -41,9 +41,8 @@ const desk = $("Alert Config").first().json || {};
 const runtime = createAlertRuntime(crypto);
 return runtime.handle($("TradingView").first().json, {
   token: String(desk.token || ""),
-  exchangeId: String(desk.exchangeId || ""),
-  openPct: Number(desk.openPct),
-  closePct: Number(desk.closePct)
+  flows: desk.flows || "",
+  percents: desk.percents || ""
 }, {
   kraken: readKeys("Kraken Keys", "krakenApiKey", "krakenApiSecret"),
   bitvavo: readKeys("Bitvavo Keys", "bitvavoApiKey", "bitvavoApiSecret"),
@@ -75,7 +74,23 @@ function dataTableNode(id: string, name: string, tableId: string, tableName: str
   };
 }
 
-export function buildAlertWorkflow(input: { token: string; exchangeId: string; openPct: number; closePct: number; tables: TableIds }) {
+function stableJson(value: Record<string, unknown>): string {
+  const ordered: Record<string, unknown> = {};
+  for (const key of Object.keys(value).sort()) {
+    const inner = value[key];
+    if (inner && typeof inner === "object" && !Array.isArray(inner)) {
+      const child = inner as Record<string, unknown>;
+      const sorted: Record<string, unknown> = {};
+      for (const name of Object.keys(child).sort()) sorted[name] = child[name];
+      ordered[key] = sorted;
+    } else {
+      ordered[key] = inner;
+    }
+  }
+  return JSON.stringify(ordered);
+}
+
+export function buildAlertWorkflow(input: { token: string; flows: Record<string, string>; percents: Record<string, { openPct: number; closePct: number }>; tables: TableIds }) {
   const nodes: Record<string, unknown>[] = [
     {
       id: ids.webhook,
@@ -110,9 +125,8 @@ export function buildAlertWorkflow(input: { token: string; exchangeId: string; o
         assignments: {
           assignments: [
             assignment("token", input.token),
-            assignment("exchangeId", input.exchangeId),
-            assignment("openPct", input.openPct),
-            assignment("closePct", input.closePct),
+            assignment("flows", stableJson(input.flows)),
+            assignment("percents", stableJson(input.percents)),
           ],
         },
       },
@@ -189,7 +203,7 @@ export function sameAlertWorkflow(live: { nodes?: unknown; connections?: unknown
     if (name === "Alert Config") {
       const wanted = assignmentsOf(node);
       const current = assignmentsOf(found);
-      for (const key of ["token", "exchangeId", "openPct", "closePct"]) {
+      for (const key of ["token", "flows", "percents"]) {
         if (current.get(key) !== wanted.get(key)) return false;
       }
     }
