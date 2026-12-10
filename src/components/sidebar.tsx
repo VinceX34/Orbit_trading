@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
 import { lock } from "@/app/login/actions";
 import { useDesk } from "@/components/desk-provider";
-import { applyTheme } from "@/lib/theme";
+import { Icon, OrbitMark, type IconName } from "@/components/orbit-icons";
+import { ThemeControl } from "@/components/theme-control";
 
-const links = [
-  { href: "/", label: "Dashboard" },
-  { href: "/positions", label: "Positions" },
-  { href: "/analysis", label: "Analysis" },
-  { href: "/trades", label: "Trades" },
-  { href: "/flows", label: "Flows" },
-  { href: "/settings", label: "Settings" },
+const links: { href: string; label: string; icon: IconName }[] = [
+  { href: "/", label: "Dashboard", icon: "dashboard" },
+  { href: "/positions", label: "Positions", icon: "wallet" },
+  { href: "/trades", label: "Trade Log", icon: "trades" },
+  { href: "/analysis", label: "Analysis", icon: "analysis" },
+  { href: "/flows", label: "Flows", icon: "flows" },
+  { href: "/settings", label: "Settings", icon: "settings" },
 ];
 
 function active(pathname: string, href: string): boolean {
@@ -24,56 +24,54 @@ function active(pathname: string, href: string): boolean {
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { state } = useDesk();
-
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      if ((localStorage.getItem("orbit-theme") || "system") === "system") applyTheme("system");
-    };
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
+  const current = links.find((link) => active(pathname, link.href));
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[220px_minmax(0,1fr)]">
-      <aside className="border-b border-line bg-sidebar md:sticky md:top-0 md:h-screen md:border-r md:border-b-0">
-        <div className="flex items-center justify-between gap-3 px-4 py-4 md:block">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="grid h-6 w-6 place-items-center rounded-md bg-text text-[11px] font-medium text-bg">O</span>
-            <span className="text-sm font-medium">Orbit</span>
-          </Link>
-          <form action={lock} className="md:hidden">
-            <button type="submit" className="text-xs text-muted hover:text-text">
-              Lock
-            </button>
-          </form>
-        </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:block md:space-y-0.5 md:px-2">
+    <div className="desk-shell">
+      <a href="#desk-content" className="skip-link">Skip to content</a>
+      <aside className="desk-sidebar">
+        <Link href="/" className="orbit-brand">
+          <OrbitMark />
+          <span>
+            <span className="orbit-wordmark">orbit<span>.</span></span>
+            <span className="orbit-brand-caption">Trading desk</span>
+          </span>
+        </Link>
+        <nav className="desk-nav" aria-label="Workspace">
+          <p className="desk-nav-caption">Workspace</p>
           {links.map((link) => {
             const on = active(pathname, link.href);
             return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`block shrink-0 rounded-md px-2.5 py-1.5 text-sm ${on ? "bg-sunken text-text" : "text-muted hover:bg-sunken hover:text-text"}`}
-              >
+              <Link key={link.href} href={link.href} className="desk-nav-link" aria-current={on ? (pathname === link.href ? "page" : "location") : undefined}>
+                <Icon name={link.icon} size={19} />
                 {link.label}
               </Link>
             );
           })}
         </nav>
-        <form action={lock} className="mt-6 hidden px-2 md:block">
-          <button type="submit" className="rounded-md px-2.5 py-1.5 text-sm text-muted hover:bg-sunken hover:text-text">
-            Lock
+        <form action={lock} className="desk-lock">
+          <button type="submit" className="desk-nav-link" aria-label="Lock desk" title="Lock desk">
+            <Icon name="lock" size={18} />
+            <span>Lock desk</span>
           </button>
         </form>
       </aside>
-      <div className="min-w-0">
-        <main className="mx-auto w-full max-w-6xl px-4 py-5 md:px-8 md:py-6">
-          {state?.error ? <p className="mb-4 rounded-md border border-line bg-elev px-3 py-2 text-sm text-down">{state.error}</p> : null}
-          {state?.notice ? <p className="mb-4 rounded-md border border-line bg-elev px-3 py-2 text-sm text-muted">{state.notice}</p> : null}
+      <div className="desk-workspace">
+        <header className="desk-topbar">
+          <div className="desk-topbar-inner">
+            <div className="desk-breadcrumb">
+              <span>Workspace</span>
+              <Icon name="chevron" size={14} />
+              <span>{current?.label}</span>
+            </div>
+            <ThemeControl compact />
+          </div>
+        </header>
+        <main id="desk-content" tabIndex={-1} className="desk-content">
+          {state?.error ? <p role="alert" className="desk-message desk-message-error"><Icon name="alert" size={18} />{state.error}</p> : null}
+          {state?.notice ? <p role="status" className="desk-message"><Icon name="alert" size={18} />{state.notice}</p> : null}
           {state && !state.configured ? (
-            <p className="mb-4 rounded-md border border-line bg-elev px-3 py-2 text-sm text-muted">Missing in .env.local: {state.missing.join(", ")}.</p>
+            <p className="desk-message"><Icon name="alert" size={18} />Missing in .env.local: {state.missing.join(", ")}.</p>
           ) : null}
           {children}
         </main>

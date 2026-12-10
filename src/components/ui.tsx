@@ -1,43 +1,56 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { Icon, type IconName } from "@/components/orbit-icons";
 
-export function PageTitle({ title, lede }: { title: string; lede?: string }) {
+export function PageTitle({ title, lede, eyebrow, aside }: { title: string; lede?: string; eyebrow?: string; aside?: ReactNode }) {
   return (
-    <div className="mb-5">
-      <h1 className="text-lg font-medium tracking-tight">{title}</h1>
-      {lede ? <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">{lede}</p> : null}
+    <div className="page-title">
+      <div>
+        {eyebrow ? <p className="page-eyebrow">{eyebrow}</p> : null}
+        <h1>{title}</h1>
+        {lede ? <p className="page-lede">{lede}</p> : null}
+      </div>
+      {aside}
     </div>
   );
 }
 
-export function Panel({ title, href, children }: { title: string; href?: string; children: ReactNode }) {
+export function Panel({ title, href, linkLabel, icon, children }: { title: string; href?: string; linkLabel?: string; icon?: IconName; children: ReactNode }) {
   return (
-    <section className="rounded-lg border border-line bg-elev">
-      <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
-        <h2 className="text-sm font-medium">{title}</h2>
+    <section className="surface">
+      <header className="panel-header">
+        <div className="flex items-center gap-2.5">
+          {icon ? <span className="panel-heading-icon"><Icon name={icon} size={17} /></span> : null}
+          <h2 className="panel-title">{title}</h2>
+        </div>
         {href ? (
-          <Link href={href} className="text-xs text-muted hover:text-text">
-            Open
+          <Link href={href} className="inline-link">
+            {linkLabel || `View ${title.toLowerCase()}`} <Icon name="arrow" size={15} />
           </Link>
         ) : null}
       </header>
-      <div className="p-4">{children}</div>
+      <div className="panel-body">{children}</div>
     </section>
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+export function DataTable({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-line bg-elev px-4 py-3">
-      <p className="text-xs text-muted">{label}</p>
-      <p className="mt-1 font-mono text-2xl tracking-tight">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
+    <div className="table-scroll" role="region" aria-label={label} tabIndex={0}>
+      <table className="data-table">
+        <caption className="sr-only">{label}</caption>
+        {children}
+      </table>
     </div>
   );
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="text-sm leading-6 text-muted">{children}</p>;
+  return <p className="empty-state">{children}</p>;
+}
+
+export function Pill({ children, tone = "neutral", dot = false }: { children: ReactNode; tone?: "positive" | "negative" | "accent" | "neutral"; dot?: boolean }) {
+  return <span className={`pill pill-${tone}${dot ? " pill-dot" : ""}`}>{children}</span>;
 }
 
 export function sideClass(side: string | null): string {
@@ -55,9 +68,9 @@ export function Switch({ on, disabled, label, onClick }: { on: boolean; disabled
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`relative h-6 w-11 shrink-0 rounded-full border border-line transition disabled:opacity-70 ${on ? "bg-accent" : "bg-sunken"}`}
+      className="flow-switch"
     >
-      <span className={`absolute top-0.5 h-4 w-4 rounded-full shadow-sm ${on ? "left-[22px] bg-white" : "left-0.5 bg-text"}`} />
+      <span aria-hidden="true" />
     </button>
   );
 }

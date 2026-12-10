@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useDesk } from "@/components/desk-provider";
-import { PageTitle, Switch } from "@/components/ui";
+import { ExchangeMark } from "@/components/orbit-icons";
+import { Empty, PageTitle, Pill, Switch } from "@/components/ui";
 import { positionLimit } from "@/lib/flow-limit";
 import { exchanges } from "@/lib/flows";
 import type { FlowState } from "@/lib/types";
@@ -27,7 +28,7 @@ export function ExchangeLink({ flowId, value, disabled, hint }: { flowId: string
         value={draft}
         disabled={disabled}
         onChange={(event) => setDraft(event.target.value)}
-        className="rounded-md border border-line bg-bg px-2 py-1 text-sm"
+        className="desk-field"
       >
         {exchanges.map((exchange) => (
           <option key={exchange.id} value={exchange.id}>
@@ -35,10 +36,10 @@ export function ExchangeLink({ flowId, value, disabled, hint }: { flowId: string
           </option>
         ))}
       </select>
-      <button type="submit" disabled={disabled || busyFlow === flowId || !ready} className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-sunken disabled:opacity-40">
+      <button type="submit" disabled={disabled || busyFlow === flowId || !ready} className="desk-button">
         Save
       </button>
-      <span className="text-xs text-muted">{hint}</span>
+      <span className="basis-full text-xs leading-5 text-muted">{hint}</span>
     </form>
   );
 }
@@ -55,7 +56,7 @@ function flowStatus(flow: FlowState, compact?: boolean): string {
 function AlertNote({ flow }: { flow: FlowState }) {
   const message = '{"token":"<TRADINGVIEW_WEBHOOK_TOKEN>","symbol":"{{ticker}}","side":"{{strategy.order.action}}"}';
   return (
-    <div className="mt-3 space-y-2 text-xs leading-5 text-muted">
+    <div className="mt-4 space-y-2 rounded-xl border border-line bg-bg p-3 text-xs leading-5 text-muted">
       <p>
         Opens {flow.openPct}% of total wealth. Closes {flow.closePct}% of the coin. Change those on Settings. A sell can add <span className="font-mono">&quot;closePct&quot;: 50</span> to close half on that alert.
       </p>
@@ -92,12 +93,12 @@ function OpenLimit({ flowId, value, disabled }: { flowId: string; value: number;
         value={draft}
         disabled={disabled}
         onChange={(event) => setDraft(event.target.value)}
-        className="w-16 rounded-md border border-line bg-bg px-2 py-1 font-mono text-sm"
+        className="desk-field w-17 font-mono"
       />
-      <button type="submit" disabled={disabled || busyFlow === flowId || !ready} className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-sunken disabled:opacity-40">
+      <button type="submit" disabled={disabled || busyFlow === flowId || !ready} className="desk-button">
         Save
       </button>
-      <span className="text-xs text-muted">Resting orders count. The model reads this same number.</span>
+      <span className="basis-full text-xs leading-5 text-muted">Resting orders count. The model reads this same number.</span>
     </form>
   );
 }
@@ -111,34 +112,38 @@ export function FlowList({ compact }: { compact?: boolean }) {
       flows: state.flows.filter((flow) => flow.exchangeId === exchange.id),
     }))
     .filter((group) => group.flows.length > 0);
+  if (!grouped.length) return <Empty>No flows yet.</Empty>;
   return (
-    <div className="space-y-6">
+    <div className={compact ? "grid items-start gap-3 xl:grid-cols-2" : "space-y-6"}>
       {grouped.map(({ exchange, flows }) => (
         <section key={exchange.id}>
           {compact ? null : (
-            <h2 className="mb-2 text-xs uppercase tracking-wide text-muted">
-              {exchange.name} · {exchange.quote}
-            </h2>
+            <div className="mb-3 flex items-center gap-2.5">
+              <ExchangeMark id={exchange.id} />
+              <div>
+                <h2 className="font-semibold">{exchange.name}</h2>
+                <p className="text-xs text-muted">{exchange.quote} quote</p>
+              </div>
+            </div>
           )}
           <ul className="space-y-3">
             {flows.map((flow) => {
               const on = Boolean(flow.published);
               const busy = busyFlow === flow.id;
               return (
-                <li key={flow.id} className="rounded-lg border border-line bg-elev px-4 py-3">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-sm font-medium">
-                        {flow.name} <span className="font-normal text-muted">· {flow.engine}</span>
-                      </p>
-                      <p className="mt-1 text-sm leading-6 text-muted">{flow.summary}</p>
-                      <p className="mt-1 text-xs text-muted">{flowStatus(flow, compact)}</p>
+                <li key={flow.id} className={`${compact ? "rounded-xl border border-line" : "surface"} p-4`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-semibold">{flow.name}</h3>
+                      <Pill>{flow.engine}</Pill>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted">{flow.published === null ? "Unknown" : on ? "On" : "Off"}</span>
-                      <Switch on={on} disabled={!state.configured || busy || flow.published === null} label={`${flow.name} ${on ? "on" : "off"}`} onClick={() => void setFlow(flow.id, !on)} />
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Pill tone={on ? "positive" : "neutral"} dot>{flow.published === null ? "Unknown" : on ? "On" : "Off"}</Pill>
+                      <Switch on={on} disabled={!state.configured || busy || flow.published === null} label={flow.name} onClick={() => void setFlow(flow.id, !on)} />
                     </div>
                   </div>
+                  <p className="mt-2 text-sm leading-6 text-muted">{flow.summary}</p>
+                  <p className="mt-1 text-xs leading-5 text-muted">{flowStatus(flow, compact)}</p>
                   <ExchangeLink
                     key={`${flow.id}-${flow.exchangeId}`}
                     flowId={flow.id}
@@ -153,7 +158,7 @@ export function FlowList({ compact }: { compact?: boolean }) {
                       type="button"
                       disabled={!state.configured || busy}
                       onClick={() => void runFlow(flow.id)}
-                      className="mt-3 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-sunken disabled:opacity-40"
+                      className="desk-button mt-3"
                     >
                       {busy ? "Wait" : "Run now"}
                     </button>
@@ -173,7 +178,8 @@ export function FlowsPage() {
     <>
       <PageTitle
         title="Flows"
-        lede="A flow is an n8n workflow linked to one exchange. Choose Kraken, Bitvavo or OKX here, on the trade log, and with the alerts. The choice is saved on the flow. TradingView sends the order there. Orbit keeps its own orders and its own position limit."
+        eyebrow="Automation"
+        lede="Manage n8n workflows by exchange. TradingView uses the exchange saved on its flow; Orbit keeps its own orders and position limit."
       />
       <FlowList />
     </>

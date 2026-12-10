@@ -1,20 +1,21 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ThemeSync } from "@/components/theme-control";
 import { themeBoot } from "@/lib/theme";
 import "./globals.css";
 
 const sans = Geist({
   subsets: ["latin"],
-  variable: "--font-sans",
+  variable: "--orbit-sans",
 });
 
 const mono = Geist_Mono({
   subsets: ["latin"],
-  variable: "--font-mono",
+  variable: "--orbit-mono",
 });
 
 export const metadata: Metadata = {
-  title: "Orbit",
+  title: "Orbit Desk",
   description: "The desk for exchange flows, positions, analyses and the trade log.",
 };
 
@@ -24,7 +25,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
       </head>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <ThemeSync />
+        {children}
+      </body>
     </html>
   );
 }

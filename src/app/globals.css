@@ -1,30 +1,41 @@
 @import "tailwindcss";
+@import "./desk.css";
 
 :root {
-  --bg: #f3f3f3;
-  --elev: #ffffff;
-  --sunken: #ececec;
-  --sidebar: #f7f7f7;
-  --text: #1c1c1c;
-  --muted: #6d6d6d;
-  --line: #e4e4e4;
-  --accent: #0b6bcb;
-  --up: #0e7a43;
-  --down: #c4312a;
+  --bg: #f6f7fb;
+  --elev: #fff;
+  --sunken: #f0eff7;
+  --sidebar: #fcfcfe;
+  --text: #19172c;
+  --muted: #59586d;
+  --line: #e4e3ef;
+  --control-line: #b7b3cd;
+  --accent: #5a37bf;
+  --accent-soft: #eee8ff;
+  --up: #087354;
+  --up-soft: #e5f7ef;
+  --down: #ab2d4d;
+  --down-soft: #ffedf1;
+  --shadow-card: 0 2px 6px #241b4810;
   color-scheme: light;
 }
 
 html[data-theme="dark"] {
-  --bg: #181818;
-  --elev: #202020;
-  --sunken: #141414;
-  --sidebar: #141414;
-  --text: #e7e7e7;
-  --muted: #9a9a9a;
-  --line: #2d2d2d;
-  --accent: #4c9aff;
-  --up: #3dd68c;
-  --down: #f07178;
+  --bg: #10101a;
+  --elev: #181825;
+  --sunken: #202032;
+  --sidebar: #141420;
+  --text: #f5f2ff;
+  --muted: #aeabc4;
+  --line: #2d2b42;
+  --control-line: #65627c;
+  --accent: #c5b2ff;
+  --accent-soft: #2d234c;
+  --up: #76ddba;
+  --up-soft: #16352f;
+  --down: #ffa0b6;
+  --down-soft: #422437;
+  --shadow-card: 0 2px 6px #0002;
   color-scheme: dark;
 }
 
@@ -39,25 +50,23 @@ html[data-theme="dark"] {
   --color-accent: var(--accent);
   --color-up: var(--up);
   --color-down: var(--down);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
+  --font-sans: var(--orbit-sans), "Segoe UI", sans-serif;
+  --font-mono: var(--orbit-mono), ui-monospace, monospace;
 }
 
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-sans), "Segoe UI", sans-serif;
-}
-
-a {
-  color: inherit;
+  font-family: var(--orbit-sans), "Segoe UI", sans-serif;
 }
 
 ::selection {
   background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
-input {
-  color: var(--text);
-  background: var(--bg);
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
+
+button:not(:disabled), select:not(:disabled), summary { cursor: pointer; }

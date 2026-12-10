@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useDesk } from "@/components/desk-provider";
-import { Empty, PageTitle, sideClass } from "@/components/ui";
+import { Empty, PageTitle, Pill, sideClass } from "@/components/ui";
 import { analysisHref, analysisLabel, analysisMatches, formatPct, formatPrice, formatR, formatWhen } from "@/lib/format";
 import { actionLabel, ruleLabels, setupLabel } from "@/lib/labels";
 import type { CoinLane, Decision, Trade } from "@/lib/types";
@@ -32,16 +32,16 @@ export function AnalysisList() {
   if (!state) return <p className="text-sm text-muted">Loading the desk…</p>;
   return (
     <>
-      <PageTitle title="Analysis" lede="Every round gets an id. Trades that open or close in that round link back here." />
+      <PageTitle title="Analysis" eyebrow="Activity" lede="Review individual rounds and the decisions behind each trade." />
       {state.analyses.length === 0 ? (
         <Empty>No round yet. A flow writes an analysis each hour it is on.</Empty>
       ) : (
-        <ul className="divide-y divide-line rounded-lg border border-line bg-elev">
+        <ul className="surface divide-y divide-line">
           {state.analyses.map((decision) => (
             <li key={decision.executionId}>
-              <Link href={analysisHref(decision.analysisNo, decision.executionId)} className="block px-4 py-3 hover:bg-sunken">
+              <Link href={analysisHref(decision.analysisNo, decision.executionId)} className="block rounded-[inherit] px-4 py-3 hover:bg-sunken">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="font-mono text-xs text-accent">{analysisLabel(decision.analysisNo)}</p>
+                  <Pill tone="accent">{analysisLabel(decision.analysisNo)}</Pill>
                   <p className="text-xs text-muted">{formatWhen(decision.startedAt)}</p>
                 </div>
                 <p className="mt-1 text-sm">{decision.thesis || "No thesis."}</p>
@@ -63,7 +63,7 @@ function TradeLinks({ trades }: { trades: Trade[] }) {
       {trades.map((trade, index) => (
         <span key={trade.id}>
           {index > 0 ? ", " : ""}
-          <Link href="/trades" className="font-mono text-accent hover:underline">
+          <Link href="/trades" className="text-link font-mono">
             #{trade.tradeNo}
           </Link>
         </span>
@@ -96,8 +96,7 @@ export function AnalysisBody({ decision, trades }: { decision: Decision; trades:
   const linked = trades.filter((trade) => trade.openAnalysisId === decision.executionId || trade.closeAnalysisId === decision.executionId);
   return (
     <article>
-      <p className="font-mono text-xs text-accent">{analysisLabel(decision.analysisNo)}</p>
-      <h1 className="mt-1 text-lg font-medium tracking-tight">{decision.thesis || "No thesis."}</h1>
+      <PageTitle eyebrow={`Analysis ${analysisLabel(decision.analysisNo)}`} title={decision.thesis || "No thesis."} />
       <p className="mt-1 text-xs text-muted">
         {formatWhen(decision.startedAt)}
         {decision.mood ? ` · ${decision.mood}` : ""}
@@ -131,10 +130,10 @@ export function AnalysisDetail({ id }: { id: string }) {
   }
   return (
     <>
-      <Link href="/analysis" className="mb-4 inline-block text-xs text-muted hover:text-text">
-        All analyses
+      <Link href="/analysis" className="inline-link mb-4">
+        ← All analyses
       </Link>
-      <div className="rounded-lg border border-line bg-elev p-4">
+      <div className="surface p-5 sm:p-6">
         <AnalysisBody decision={decision} trades={state.trades} />
       </div>
     </>
@@ -147,13 +146,13 @@ export function LatestAnalysis() {
   if (!decision) return <Empty>No round yet.</Empty>;
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-3">
-        <Link href={analysisHref(decision.analysisNo, decision.executionId)} className="font-mono text-xs text-accent hover:underline">
-          {analysisLabel(decision.analysisNo)}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <Link href={analysisHref(decision.analysisNo, decision.executionId)} className="inline-link">
+          <Pill tone="accent">{analysisLabel(decision.analysisNo)}</Pill>
         </Link>
         <p className="text-xs text-muted">{formatWhen(decision.startedAt)}</p>
       </div>
-      <p className="mt-2 text-sm leading-6">{decision.thesis || "No thesis."}</p>
+      <p className="mt-2 text-base leading-6 font-semibold">{decision.thesis || "No thesis."}</p>
       <p className="mt-2 line-clamp-4 text-sm leading-6 text-muted">{decision.reason}</p>
     </div>
   );
