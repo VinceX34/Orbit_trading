@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useDesk } from "@/components/desk-provider";
 import { ExchangeMark } from "@/components/orbit-icons";
 import { DataTable, Empty, PageTitle, Panel, Pill, sideClass } from "@/components/ui";
-import { WealthTable } from "@/components/wealth-view";
+import { BrokerSource, WealthTable } from "@/components/wealth-view";
 import { analysisHref, analysisLabel, formatAmount, formatPct, formatPrice, formatR, formatUsdc, formatWhen } from "@/lib/format";
 import { setupLabel } from "@/lib/labels";
 import type { Decision, Holding, PositionView, RestingOrder } from "@/lib/types";
@@ -84,15 +84,19 @@ function RestingTable({ orders, analyses }: { orders: RestingOrder[]; analyses: 
   );
 }
 
-function HoldingTable({ holdings, accountName }: { holdings: Holding[]; accountName: string }) {
-  if (!holdings.length) return <Empty>No coins on this account.</Empty>;
+function HoldingTable({ holdings, accountName, broker = false }: { holdings: Holding[]; accountName: string; broker?: boolean }) {
+  if (!holdings.length) return <Empty>{broker ? "No open broker positions." : "No coins on this account."}</Empty>;
   return (
     <DataTable label={`${accountName} holdings`}>
       <thead>
         <tr>
-          <th scope="col">Coin</th>
+          <th scope="col">{broker ? "Instrument" : "Coin"}</th>
           <th scope="col">Side</th>
           <th scope="col" className="text-right">Amount</th>
+          {broker ? <>
+            <th scope="col" className="text-right">Price per share</th>
+            <th scope="col" className="text-right">Trading 212 wallet value</th>
+          </> : null}
           <th scope="col" className="text-right">EUR</th>
           <th scope="col" className="text-right">USDC</th>
         </tr>
@@ -103,6 +107,10 @@ function HoldingTable({ holdings, accountName }: { holdings: Holding[]; accountN
             <th scope="row" className="font-semibold">{holding.symbol}</th>
             <td className={`capitalize ${sideClass(holding.side)}`}>{holding.side}</td>
             <td className="text-right">{formatAmount(holding.amount)}</td>
+            {broker ? <>
+              <td className="text-right">{holding.broker?.price != null && holding.broker.priceCurrency ? `${formatPrice(holding.broker.price)} ${holding.broker.priceCurrency}` : "—"}</td>
+              <td className="text-right">{holding.broker?.value != null && holding.broker.currency ? `${formatUsdc(holding.broker.value)} ${holding.broker.currency}` : "—"}</td>
+            </> : null}
             <td className="text-right">{formatUsdc(holding.valueEur)}</td>
             <td className="text-right">{formatUsdc(holding.valueUsdc)}</td>
           </tr>
@@ -132,7 +140,7 @@ export function PositionsPage() {
                 <div>
                   <h2 className="font-semibold">{account.name} · {account.id === "kraken" ? "Orbit trades" : "Holdings"}</h2>
                   <p className="text-xs text-muted">{formatUsdc(account.eur)} EUR · {formatUsdc(account.usdc)} USDC</p>
-                  <p className={`text-xs ${account.error ? "text-down" : "text-muted"}`}>{account.error || account.source}</p>
+                  <p className={`text-xs ${account.error && !account.broker ? "text-down" : "text-muted"}`}>{account.broker ? <BrokerSource account={account} /> : account.error || account.source}</p>
                 </div>
               </div>
               {account.id === "kraken" ? (
@@ -167,9 +175,11 @@ export function PositionsPage() {
                   ) : null}
                 </div>
               ) : (
-                <div className="surface p-4">
-                  <HoldingTable holdings={holdings} accountName={account.name} />
-                </div>
+                account.broker && !account.broker.positionsRead ? null : (
+                  <div className="surface p-4">
+                    <HoldingTable holdings={holdings} accountName={account.name} broker={Boolean(account.broker)} />
+                  </div>
+                )
               )}
             </section>
           );

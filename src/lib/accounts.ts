@@ -1,4 +1,5 @@
 import type { ExchangeAccount, Holding, WealthState } from "./types";
+import { createTrading212Reader } from "./trading212";
 import {
   assembleWealth,
   bitvavoAccount,
@@ -14,6 +15,7 @@ import {
 } from "./wealth";
 
 const timeoutMs = 8000;
+const readTrading212 = createTrading212Reader();
 
 function bitvavoKeys(): { key: string; secret: string } | null {
   const key = process.env.BITVAVO_API_KEY?.trim() || "";
@@ -40,10 +42,11 @@ async function publicJson(url: string): Promise<unknown | null> {
   }
 }
 
-async function eurPerUsdc(): Promise<number | null> {
+async function usdcRate() {
   const kraken = krakenEurPerUsdc(await publicJson("https://api.kraken.com/0/public/Ticker?pair=USDCEUR"));
-  if (kraken) return kraken;
-  return bitvavoEurPerUsdc(await publicJson("https://api.bitvavo.com/v2/ticker/price?market=USDC-EUR"));
+  if (kraken) return { eurPerUsdc: kraken, source: "Kraken" as const };
+  const bitvavo = bitvavoEurPerUsdc(await publicJson("https://api.bitvavo.com/v2/ticker/price?market=USDC-EUR"));
+  return bitvavo ? { eurPerUsdc: bitvavo, source: "Bitvavo" as const } : null;
 }
 
 type Read = { ok: true; body: unknown } | { ok: false; status: number };
@@ -128,16 +131,19 @@ async function readOkx(rate: number | null): Promise<ExchangeAccount & { holding
 }
 
 export async function loadWealth(krakenUsdc: number | null): Promise<WealthState> {
+  const quote = usdcRate();
+  const broker = readTrading212(quote).catch(() => null);
   try {
-    const rate = await eurPerUsdc();
+    const rate = (await quote)?.eurPerUsdc ?? null;
     const [bitvavo, okx] = await Promise.all([readBitvavo(rate), readOkx(rate)]);
-    return assembleWealth({ eurPerUsdc: rate, krakenUsdc, bitvavo, okx });
+    return assembleWealth({ eurPerUsdc: rate, krakenUsdc, bitvavo, okx, trading212: await broker });
   } catch {
     return assembleWealth({
       eurPerUsdc: null,
       krakenUsdc,
       bitvavo: offline("bitvavo", "Bitvavo", "EUR", "Account", "Could not read Bitvavo."),
       okx: offline("okx", "OKX", "USDC", "Account", "Could not read OKX."),
+      trading212: await broker,
     });
   }
 }

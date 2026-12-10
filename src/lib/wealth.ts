@@ -190,6 +190,7 @@ export function assembleWealth(input: {
   krakenUsdc: number | null;
   bitvavo: ExchangeAccount & { holdings: Holding[] };
   okx: ExchangeAccount & { holdings: Holding[] };
+  trading212?: (ExchangeAccount & { holdings: Holding[] }) | null;
 }): WealthState {
   const kraken: ExchangeAccount = {
     id: "kraken",
@@ -210,17 +211,25 @@ export function assembleWealth(input: {
     eur: row.eur,
     usdc: row.usdc,
     error: row.error,
+    ...(row.broker ? { broker: row.broker } : {}),
   });
   const exchanges = [kraken, account(input.bitvavo), account(input.okx)];
-  const eurRows = exchanges.filter((row) => row.eur !== null);
-  const usdcRows = exchanges.filter((row) => row.usdc !== null);
+  if (input.trading212) exchanges.push(account(input.trading212));
+  const live = exchanges.filter((row) => row.broker?.mode !== "demo");
+  const eurRows = live.filter((row) => row.eur !== null);
+  const usdcRows = live.filter((row) => row.usdc !== null);
+  const note = wealthNote(live);
+  const broker = input.trading212;
+  const brokerNote = broker?.broker?.mode === "demo" ? "Trading 212 demo is not in the totals."
+    : broker?.connected && broker.usdc === null ? `Trading 212 excluded from ${broker.eur === null ? "EUR and USDC" : "USDC"} total due to unavailable FX.`
+    : null;
   return {
     eurPerUsdc: input.eurPerUsdc,
     eur: eurRows.length ? eurRows.reduce((sum, row) => sum + (row.eur as number), 0) : null,
     usdc: usdcRows.length ? usdcRows.reduce((sum, row) => sum + (row.usdc as number), 0) : null,
-    note: wealthNote(exchanges),
+    note: brokerNote ? `${note.replace(/\.$/, "")} · ${brokerNote}` : note,
     exchanges,
-    holdings: [...input.bitvavo.holdings, ...input.okx.holdings],
+    holdings: [...input.bitvavo.holdings, ...input.okx.holdings, ...(broker?.holdings ?? [])],
   };
 }
 

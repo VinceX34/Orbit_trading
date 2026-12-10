@@ -200,6 +200,12 @@ export type Holding = {
   side: "long" | "short" | "spot";
   valueEur: number | null;
   valueUsdc: number | null;
+  broker?: {
+    currency: string | null;
+    value: number | null;
+    priceCurrency: string | null;
+    price: number | null;
+  };
 };
 
 export type ExchangeAccount = {
@@ -211,6 +217,13 @@ export type ExchangeAccount = {
   eur: number | null;
   usdc: number | null;
   error: string | null;
+  broker?: {
+    mode: "live" | "demo" | null;
+    total: number | null;
+    availableCash: number | null;
+    positionsRead: boolean;
+    positionsError: string | null;
+  };
 };
 
 export type WealthState = {

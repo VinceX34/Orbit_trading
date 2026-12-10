@@ -33,6 +33,16 @@ The order keys stay in n8n data tables, one row each, with trade permission and 
 
 Without the keys Orbit only reads the public prices and writes wait. No order goes out.
 
+## Trading 212 (optional, read-only)
+
+In the Trading 212 Invest or Stocks & Shares ISA account, open **Menu → Settings → API (Beta) → Generate API key**. Accept the warning and enable only **Account data** (balances) and **Portfolio**. Keep the key and the one-time API secret. See the [API key guide](https://helpcentre.trading212.com/hc/en-us/articles/14584770928157-Trading-212-API-key).
+
+Add the server-side secret `TRADING212_CREDENTIALS` in **Vercel → Project → Settings → Environment Variables** for the intended environment. Its format is `key:secret`; an API key alone is not enough. Live is the default. For a practice account, use its own key pair and set `TRADING212_ENV` to `demo`. Alternatively, leave `TRADING212_CREDENTIALS` unset and supply both `TRADING212_API_KEY` and `TRADING212_API_SECRET`. An invalid combined value never uses the fallback. Vercel applies variables to new deployments. For local use, add the same settings to `.env.local`.
+
+Trading 212's IP allowlist is optional. If you enable it, use the [static outbound IPs of your Vercel project](https://vercel.com/docs/networking/static-ips), not your home IP; Vercel's default egress IPs can change.
+
+Orbit reads the total account value, available cash and open positions. Trading 212 reports wallet values in the account currency, while per-share prices use the instrument currency. Orbit uses ECB reference FX for foreign fiat and Kraken or Bitvavo's USDC/EUR market for USDC equivalents. Missing rates leave converted amounts blank; unavailable amounts and demo accounts are excluded from consolidated totals. No n8n setup, OAuth, or order permissions are needed.
+
 ## The rules
 
 BTC, ETH, SOL, XRP, ADA, DOGE, LINK, AVAX, DOT and LTC, all against USDC. All numbers below live on the Desk Config node.

@@ -1,10 +1,21 @@
 import { ExchangeMark } from "@/components/orbit-icons";
 import { DataTable, Empty, Pill } from "@/components/ui";
 import { formatUsdc } from "@/lib/format";
-import type { WealthState } from "@/lib/types";
+import type { ExchangeAccount, WealthState } from "@/lib/types";
 
 function rateLabel(wealth: WealthState) {
   return wealth.eurPerUsdc !== null ? `1 USDC = €${wealth.eurPerUsdc.toFixed(4)}` : "No USDC/EUR rate yet";
+}
+
+export function BrokerBalance({ account }: { account: ExchangeAccount }) {
+  const broker = account.broker;
+  if (!broker || broker.total === null) return null;
+  return <p className="text-xs text-muted">Account value {formatUsdc(broker.total)} {account.quote} · Available cash {formatUsdc(broker.availableCash)} {account.quote}</p>;
+}
+
+export function BrokerSource({ account }: { account: ExchangeAccount }) {
+  return <>{account.source}{account.error ? <span className="block text-down">{account.error}</span> : null}
+    {account.broker?.positionsError ? <span className="block text-down">{account.broker.positionsError}</span> : null}</>;
 }
 
 export function ExchangeCards({ wealth }: { wealth: WealthState }) {
@@ -21,7 +32,7 @@ export function ExchangeCards({ wealth }: { wealth: WealthState }) {
                   <ExchangeMark id={account.id} />
                   <div className="min-w-0">
                     <h3 className="text-sm font-semibold">{account.name}</h3>
-                    <p className="text-xs text-muted">{account.quote} quote</p>
+                    <p className="text-xs text-muted">{account.broker ? account.quote || "Broker" : `${account.quote} quote`}</p>
                   </div>
                 </div>
                 {account.error ? <Pill tone="negative" dot>Unavailable</Pill> : account.connected ? <Pill tone="positive" dot>Reported</Pill> : <Pill dot>No balance</Pill>}
@@ -30,7 +41,8 @@ export function ExchangeCards({ wealth }: { wealth: WealthState }) {
                 <p className="text-lg font-semibold tracking-tight">{eur === "—" ? eur : `€${eur}`}</p>
                 <p className="text-xs text-muted">{formatUsdc(account.usdc)} USDC</p>
               </div>
-              <p className={`mt-1 text-xs leading-5 break-words ${account.error ? "text-down" : "text-muted"}`}>{account.error || account.source}</p>
+              <BrokerBalance account={account} />
+              <p className={`mt-1 text-xs leading-5 break-words ${account.error && !account.broker ? "text-down" : "text-muted"}`}>{account.broker ? <BrokerSource account={account} /> : account.error || account.source}</p>
             </li>
           );
         })}
@@ -63,7 +75,9 @@ export function WealthTable({ wealth }: { wealth: WealthState }) {
               <th scope="row" className="font-semibold">{row.name}</th>
               <td className="text-right">{formatUsdc(row.eur)}</td>
               <td className="text-right">{formatUsdc(row.usdc)}</td>
-              <td className={row.error ? "text-down" : "text-muted"}>{row.error || row.source}</td>
+              <td className={row.error && !row.broker ? "text-down" : "text-muted"}>
+                {row.broker ? <><BrokerBalance account={row} /><BrokerSource account={row} /></> : row.error || row.source}
+              </td>
             </tr>
           ))}
         </tbody>
