@@ -19,6 +19,7 @@ export function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   url.pathname = "/login";
   url.search = "";
+  if (pathname === "/agents") url.searchParams.set("next", "/agents");
   return NextResponse.redirect(url);
 }
 

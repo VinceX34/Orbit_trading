@@ -13,6 +13,7 @@ const links: { href: string; label: string; icon: IconName }[] = [
   { href: "/trades", label: "Trade Log", icon: "trades" },
   { href: "/analysis", label: "Analysis", icon: "analysis" },
   { href: "/flows", label: "Flows", icon: "flows" },
+  { href: "/agents", label: "Agents", icon: "layers" },
   { href: "/settings", label: "Settings", icon: "settings" },
 ];
 
@@ -68,9 +69,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         <main id="desk-content" tabIndex={-1} className="desk-content">
-          {state?.error ? <p role="alert" className="desk-message desk-message-error"><Icon name="alert" size={18} />{state.error}</p> : null}
-          {state?.notice ? <p role="status" className="desk-message"><Icon name="alert" size={18} />{state.notice}</p> : null}
-          {state && !state.configured ? (
+          {pathname !== "/agents" && state?.error ? <p role="alert" className="desk-message desk-message-error"><Icon name="alert" size={18} />{state.error}</p> : null}
+          {pathname !== "/agents" && state?.notice ? <p role="status" className="desk-message"><Icon name="alert" size={18} />{state.notice}</p> : null}
+          {pathname !== "/agents" && state && !state.configured ? (
             <p className="desk-message"><Icon name="alert" size={18} />Missing in .env.local: {state.missing.join(", ")}.</p>
           ) : null}
           {children}

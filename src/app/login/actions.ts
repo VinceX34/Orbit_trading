@@ -5,10 +5,11 @@ import { redirect } from "next/navigation";
 import { deskCookie, deskPassword, passwordMatches, sessionValue } from "@/lib/gate";
 
 export async function unlock(formData: FormData) {
+  const agents = formData.get("next") === "/agents";
   const expected = deskPassword();
   const given = String(formData.get("password") || "");
   if (!expected || !passwordMatches(given, expected)) {
-    redirect("/login?error=1");
+    redirect(agents ? "/login?error=1&next=/agents" : "/login?error=1");
   }
 
   const jar = await cookies();
@@ -19,7 +20,7 @@ export async function unlock(formData: FormData) {
     path: "/",
     maxAge: 60 * 60 * 24 * 30,
   });
-  redirect("/");
+  redirect(agents ? "/agents" : "/");
 }
 
 export async function lock() {
