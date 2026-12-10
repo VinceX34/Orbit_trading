@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { DeskState } from "@/lib/types";
 
 type DeskApi = {
@@ -18,6 +18,7 @@ const DeskContext = createContext<DeskApi | null>(null);
 
 export function DeskProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const tradingPage = usePathname() !== "/agents";
   const [state, setState] = useState<DeskState | null>(null);
   const [busyFlow, setBusyFlow] = useState<string | null>(null);
 
@@ -31,6 +32,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   useEffect(() => {
+    if (!tradingPage) return;
     const timer = window.setTimeout(() => {
       void refresh();
     }, 0);
@@ -41,7 +43,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(timer);
       window.clearInterval(poll);
     };
-  }, [refresh, router]);
+  }, [refresh, tradingPage]);
 
   async function send(flowId: string, body: { active?: boolean; run?: boolean; maxPositions?: number; exchangeId?: string; alertExchangeId?: string; openPct?: number; closePct?: number }) {
     if (busyFlow) return;

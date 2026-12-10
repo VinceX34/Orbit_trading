@@ -21,7 +21,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <label className="text-sm font-medium" htmlFor="password">Password</label>
           <input id="password" name="password" type="password" autoComplete="current-password" required className="desk-field mt-1.5 w-full" />
           <Suspense>
-            <Rejected searchParams={searchParams} />
+            <LoginContext searchParams={searchParams} />
           </Suspense>
           <button type="submit" className="desk-button desk-button-primary mt-4 flex w-full items-center justify-center gap-2">
             <Icon name="lock" size={16} /> Unlock
@@ -32,8 +32,10 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
   );
 }
 
-async function Rejected({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
+async function LoginContext({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
   const params = await searchParams;
-  if (params.error !== "1") return null;
-  return <p role="alert" className="mt-3 text-sm text-down">That password does not open the desk.</p>;
+  return <>
+    {params.next === "/agents" && <input type="hidden" name="next" value="/agents" />}
+    {params.error === "1" && <p role="alert" className="mt-3 text-sm text-down">That password does not open the desk.</p>}
+  </>;
 }
